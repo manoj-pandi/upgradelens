@@ -1,45 +1,41 @@
-// The top section of the Home page: headline, short pitch, and the scan form.
-import Link from "next/link";
+// The top section of the Home page: headline, short pitch, the scan form, and an example finding.
 import Container from "./Container";
+import GridBackground from "./GridBackground";
+import HeroPreview from "./HeroPreview";
 import ScanForm from "./ScanForm";
 
-interface HeroProps {
-  // Set it to a real saved report (e.g. "/report/<id>") once you have one.
-  sampleReportHref?: string;
-}
-
-const Hero = ({ sampleReportHref }: HeroProps) => {
+const Hero = () => {
   return (
-    <section>
-      <Container className="flex flex-col items-start gap-5 pt-16 pb-16 sm:pt-22 sm:pb-18">
-        {/* Small pill that says which upgrade we support right now */}
-        <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-muted">
-          <span className="size-2 rounded-full bg-link" aria-hidden="true" />
-          Now checking: Express 4 → 5
-        </span>
+    // relative + isolate: the background layers below stay inside this section, behind the content
+    <section className="relative isolate overflow-hidden">
+      <GridBackground />
 
-        <h1 className="max-w-205 text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl lg:text-6xl lg:tracking-[-2px]">
-          See what breaks before you upgrade.
-        </h1>
+      {/* One column on phones and tablets; from 1024px (lg) the example card sits on the right */}
+      <Container className="grid items-center gap-10 pt-10 pb-12 sm:pt-12 sm:pb-14 lg:grid-cols-[3fr_2fr]">
+        {/* min-w-0 lets this grid column shrink instead of overflowing on narrow screens */}
+        <div className="flex min-w-0 flex-col items-start gap-4">
+          {/* Small pill that says which upgrade we support right now */}
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium text-muted">
+            <span className="size-2 rounded-full bg-link" aria-hidden="true" />
+            Now checking: Express 4 → 5
+          </span>
 
-        <p className="max-w-160 text-lg text-muted sm:text-[19px]">
-          Paste a public GitHub repo. UpgradeLens reads your code the way a compiler does and lists
-          every line that breaks in Express 5, with the exact fix.
-        </p>
+          <h1 className="max-w-205 text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">
+            See what breaks before you upgrade.
+          </h1>
 
-        <div className="mt-3 w-full">
-          <ScanForm />
+          <p className="max-w-160 text-lg text-muted sm:text-[19px]">
+            Paste a public GitHub repo. UpgradeLens reads your code the way a compiler does and lists
+            every line that breaks in Express 5, with the exact fix.
+          </p>
+
+          {/* The form also has a "Try our example" button for visitors without an Express 4 repo at hand */}
+          <div className="mt-1 w-full">
+            <ScanForm />
+          </div>
         </div>
 
-        {/* Only shown once a sample report exists */}
-        {sampleReportHref && (
-          <p className="text-[15px] text-muted">
-            Not sure where to start?{" "}
-            <Link href={sampleReportHref} className="text-link underline-offset-2 hover:underline">
-              See a sample report
-            </Link>
-          </p>
-        )}
+        <HeroPreview className="hidden lg:flex" />
       </Container>
     </section>
   );

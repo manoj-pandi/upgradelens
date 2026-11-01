@@ -97,6 +97,10 @@ describe("toUserError", () => {
     expect(toUserError(githubError(403, "You have exceeded a secondary rate limit"))).toBe(rateLimit);
   });
 
+  it("explains an empty repo (GitHub answers 409)", () => {
+    expect(toUserError(githubError(409))).toBe("This repo is empty.");
+  });
+
   it("uses a general message for anything else", () => {
     expect(toUserError(githubError(500))).toBe("Couldn't read this repo from GitHub.");
     expect(toUserError(new Error("network down"))).toBe("Couldn't read this repo from GitHub.");

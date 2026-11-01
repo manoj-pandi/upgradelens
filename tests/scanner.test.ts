@@ -144,6 +144,82 @@ describe("fix text and confidence", () => {
   });
 });
 
+describe("phase 9 fixes", () => {
+  it("knows routers by how they were made, not only by the names app and router", () => {
+    const code = `
+      const userRouter = express.Router();
+      const server = express();
+      const { Router } = require("express");
+      const api = Router();
+      userRouter.get("/files/*", h);
+      server.del("/x", h);
+      api.get("/:id?", h);
+    `;
+    expect(ruleIds(code)).toEqual(["C1", "R1", "C1"]);
+  });
+
+  it("treats any name ending in Router as a router", () => {
+    expect(ruleIds(`adminRouter.get("/:id?", h);`)).toEqual(["C1"]);
+  });
+
+  it("gives high confidence inside a handler of a custom-named router", () => {
+    const code = `const shop = express.Router(); shop.get("/x", (req, res) => res.send(200));`;
+    expect(scanFile(code, "app.js")[0].confidence).toBe("high");
+  });
+
+  it("R4 / R6: also finds the status-first form res.json(201, obj)", () => {
+    const [json] = scanFile(inRoute(`res.json(201, { a: 1 });`), "app.js");
+    expect(json.ruleId).toBe("R4");
+    expect(json.fix).toBe("res.status(201).json({ a: 1 })");
+    expect(json.message).toContain("(status, body)");
+
+    expect(ruleIds(inRoute(`res.send(404, "Not found");`))).toEqual(["R6"]);
+  });
+
+  it("R1: ignores .del() on things that aren't Express, like redis", () => {
+    expect(ruleIds(`redis.del("key"); cache.del(id); this.app.del("/x", h);`)).toEqual([]);
+  });
+
+  it("C1: drops regular expressions from parameters", () => {
+    const [finding] = scanFile(`app.get("/user/:id(\\\\d+)", h);`, "app.js");
+    expect(finding.ruleId).toBe("C1");
+    expect(finding.fix).toContain("'/user/:id', then check the value's format");
+  });
+
+  it("C1: handles an optional parameter with a regular expression", () => {
+    expect(scanFile(`app.get("/user/:id(\\\\d+)?", h);`, "app.js")[0].fix).toContain("'/user{/:id}'");
+  });
+
+  it("C1: checks app.route() paths too", () => {
+    expect(ruleIds(`app.route("/files/*").get(h);`)).toEqual(["C1"]);
+  });
+
+  it("C2: explains replacing and changing req.query differently", () => {
+    const [replaced] = scanFile(inRoute(`req.query = {};`), "app.js");
+    const [changed] = scanFile(inRoute(`req.query.page = 1;`), "app.js");
+    expect(replaced.message).toContain("TypeError");
+    expect(changed.message).toContain("lost");
+  });
+
+  it("C2: finds `delete req.query.x`", () => {
+    expect(ruleIds(inRoute(`delete req.query.page;`))).toEqual(["C2"]);
+    expect(ruleIds(inRoute(`delete req.body.page;`))).toEqual([]);
+  });
+
+  it("C2: is 'medium' outside a route handler", () => {
+    const [finding] = scanFile(`const clean = (req) => { req.query.page = 1; };`, "app.js");
+    expect(finding.confidence).toBe("medium");
+  });
+
+  it("C3: finds urlencoded() when it was taken out of express", () => {
+    expect(ruleIds(`const { urlencoded } = require("express"); app.use(urlencoded());`)).toEqual(["C3"]);
+    expect(ruleIds(`import { urlencoded } from "express"; app.use(urlencoded({ limit: "1mb" }));`)).toEqual(["C3"]);
+    expect(ruleIds(`const { urlencoded: parseForm } = express; app.use(parseForm());`)).toEqual(["C3"]);
+    // A urlencoded() that doesn't come from express is someone else's function
+    expect(ruleIds(`const { urlencoded } = require("other"); app.use(urlencoded());`)).toEqual([]);
+  });
+});
+
 describe("parsing", () => {
   it("ignores code inside comments and strings", () => {
     expect(ruleIds(`// res.send(200)\nconst s = "res.json(x, 200)";`)).toEqual([]);

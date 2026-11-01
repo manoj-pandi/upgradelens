@@ -29,6 +29,10 @@
   --behavior: #1e40af;
   --behavior-bg: #eff6ff;
   --behavior-line: #bfdbfe;
+  /* Added lines in the Home page code preview (green) */
+  --added: #166534;
+  --added-bg: #f0fdf4;
+  --added-line: #bbf7d0;
 }
 
 /* Dark theme: same token names, darker backgrounds and lighter text. */
@@ -53,6 +57,9 @@
   --behavior: #93c5fd;
   --behavior-bg: #172554;
   --behavior-line: #1e3a8a;
+  --added: #86efac;
+  --added-bg: #052e16;
+  --added-line: #14532d;
 }
 
 /* Turn the tokens into Tailwind classes, e.g. --color-surface → bg-surface, text-surface, border-surface.
@@ -77,8 +84,59 @@
   --color-behavior: var(--behavior);
   --color-behavior-bg: var(--behavior-bg);
   --color-behavior-line: var(--behavior-line);
+  --color-added: var(--added);
+  --color-added-bg: var(--added-bg);
+  --color-added-line: var(--added-line);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Animations, used as classes like `animate-scan`. Always paired with `motion-safe:` in components,
+   so people who turned on "Reduce motion" in their OS just see the finished state.
+   "both" keeps the start state during any delay and the end state after the animation finishes. */
+@theme {
+  --animate-scan: scan 1.6s ease-in-out both;
+  --animate-found: found 0.4s ease-out both;
+  --animate-appear: appear 0.5s ease-out both;
+  --animate-grow: grow 0.8s ease-out both;
+
+  /* A glowing line that slides from the top of the box to the bottom, then fades out */
+  @keyframes scan {
+    from {
+      top: 0;
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    to {
+      top: calc(100% - 2px);
+      opacity: 0;
+    }
+  }
+
+  /* Only a "from" step: it animates from plain text to the element's own colors (the line "gets found") */
+  @keyframes found {
+    from {
+      background-color: transparent;
+      color: var(--foreground);
+    }
+  }
+
+  /* Fades in while moving up a little */
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  /* Grows from zero width (pair with origin-left) */
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
 }
 
 @layer base {
@@ -92,5 +150,15 @@
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Faint dot grid behind the Home page hero.
+     The background draws one small dot per 22px square; the mask fades the dots out toward the bottom and sides. */
+  .dot-grid {
+    background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
   }
 }

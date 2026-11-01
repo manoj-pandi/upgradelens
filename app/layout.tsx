@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   title: "UpgradeLens: see what breaks before you upgrade",
   description: "Paste a GitHub repo and see every line that breaks when upgrading from Express 4 to Express 5, with the exact fix.",
 };
+//browser tab icon
 
 // The shell around every page: fonts, theme, and the full-height column layout.
 const RootLayout = ({ children }: LayoutProps<"/">) => {

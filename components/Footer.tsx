@@ -1,5 +1,8 @@
-// The bottom bar on every page: what's coming next and where the idea came from.
+// The bottom bar on every page: what's coming next, where the idea came from, and the source code.
 import Container from "./Container";
+import { GITHUB_URL } from "@/lib/site";
+
+const linkStyle = "text-link underline-offset-2 hover:underline";
 
 const Footer = () => {
   return (
@@ -8,10 +11,14 @@ const Footer = () => {
         <span>Coming next: fix diffs, pull requests, and more packages.</span>
         <span>
           Inspired by Y Combinator&apos;s{" "}
-          <a href="https://www.ycombinator.com/rfs" className="text-link underline-offset-2 hover:underline">
+          <a href="https://www.ycombinator.com/rfs" className={linkStyle}>
             Self-Maintaining APIs
           </a>{" "}
-          request
+          request ·{" "}
+          {/* Also in the header, but hidden there on phones */}
+          <a href={GITHUB_URL} className={linkStyle}>
+            Source on GitHub
+          </a>
         </span>
       </Container>
     </footer>

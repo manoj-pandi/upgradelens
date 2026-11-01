@@ -50,9 +50,19 @@ export const isCodeFile = (path: string): boolean => {
   return !path.split("/").some((part) => SKIP_FOLDERS.includes(part));
 };
 
+// What listCodeFiles returns.
+export interface CodeFileList {
+  files: RepoFile[];
+  truncated: boolean; // true when some files were left out: GitHub's list was too big, or we hit MAX_FILES
+}
+
 // Lists the code files of a commit, optionally only inside `folder` (like "src/").
-// `truncated` is true when some files were left out: GitHub's list was too big, or we hit MAX_FILES.
-export const listCodeFiles = async (owner: string, repo: string, sha: string, folder?: string) => {
+export const listCodeFiles = async (
+  owner: string,
+  repo: string,
+  sha: string,
+  folder?: string,
+): Promise<CodeFileList> => {
   // One request returns every file in the repo (recursive = include sub-folders).
   const { data } = await octokit.rest.git.getTree({ owner, repo, tree_sha: sha, recursive: "true" });
 
@@ -80,18 +90,23 @@ export const fetchFile = async (owner: string, repo: string, fileSha: string): P
   return data.content;
 };
 
+// True when GitHub refused because we sent too many requests:
+// 429, or 403 with no requests left / a "secondary rate limit" (too many requests too fast).
+export const isRateLimitError = (err: unknown): boolean => {
+  if (!(err instanceof RequestError)) return false;
+  const remaining = err.response?.headers["x-ratelimit-remaining"];
+  return err.status === 429 ||
+    (err.status === 403 && (remaining === "0" || /rate limit/i.test(err.message)));
+};
+
 // Turns any GitHub error into a short message that's safe to show the user.
 // The real error (with details) should be logged on the server by the caller.
 export const toUserError = (err: unknown): string => {
   if (err instanceof RequestError) {
     if (err.status === 404) return "Repo not found, or it's private.";
     if (err.status === 401) return "The server's GitHub token is invalid or expired.";
-
-    // 429, or 403 with no requests left / a "secondary rate limit" (too many requests too fast)
-    const remaining = err.response?.headers["x-ratelimit-remaining"];
-    const isRateLimit = err.status === 429 ||
-      (err.status === 403 && (remaining === "0" || /rate limit/i.test(err.message)));
-    if (isRateLimit) return "GitHub's rate limit was reached. Please try again in a few minutes.";
+    if (err.status === 409) return "This repo is empty."; // GitHub answers 409 when there are no commits yet
   }
+  if (isRateLimitError(err)) return "GitHub's rate limit was reached. Please try again in a few minutes.";
   return "Couldn't read this repo from GitHub.";
 };

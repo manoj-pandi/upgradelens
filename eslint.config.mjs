@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Sample code the scanner reads in tests. It's old-style on purpose, so don't lint it.
     "tests/fixtures/**",
+    // The example app for the "Try an example" button. Also old-style on purpose.
+    "examples/**",
   ]),
 ]);
 

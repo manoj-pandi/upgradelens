@@ -10,46 +10,65 @@ const OPTIONS = [
   { value: "light", label: "Light", Icon: SunIcon },
   { value: "system", label: "System", Icon: MonitorIcon },
   { value: "dark", label: "Dark", Icon: MoonIcon },
-] as const;
+];
 
-// Nothing to listen to; we only need to know "are we in the browser yet?"
-const subscribe = () => () => {};
-
-// Returns false while rendering on the server and true in the browser.
-// The server can't read the saved theme, so we wait until we're in the browser before marking one as selected.
-const useIsBrowser = () => useSyncExternalStore(subscribe, () => true, () => false);
+// ---------- Are we in the browser yet? ----------
+// The server can't know which theme the user saved (it's stored in the browser), so on the server
+// (and the browser's first render) we show no option as selected. Otherwise the server's HTML and the
+// browser's HTML would differ, and React would warn about a "hydration mismatch".
+//
+// The usual way is useState(false) + useEffect(() => setIsMounted(true)). This project's lint rules
+// reject that ("react-hooks/set-state-in-effect"), because it renders the component twice.
+//
+// useSyncExternalStore is React's built-in way to read a value that can differ between server and browser.
+// It takes three functions:
+//   1. subscribe: how to listen for changes. Our value never changes, so it does nothing.
+//   2. the value in the browser: true
+//   3. the value on the server: false
+const subscribeToNothing = () => {
+  return () => {}; // the "stop listening" function, also nothing to do
+};
+const useIsInBrowser = () => {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+};
 
 const ThemeToggle = () => {
   const { theme, setTheme } = useTheme();
-  const isBrowser = useIsBrowser();
-
-  // On the server (and the first browser render), no option is selected. This avoids a hydration mismatch.
-  const selected = isBrowser ? theme : undefined;
+  const isMounted = useIsInBrowser();
 
   return (
     <fieldset className="flex rounded-lg border border-line p-0.5">
       <legend className="sr-only">Theme</legend>
 
-      {OPTIONS.map(({ value, label, Icon }) => (
-        // The label is the visible button. The radio inside is hidden but still focusable and clickable.
-        <label
-          key={value}
-          title={label}
-          className="flex size-11 cursor-pointer items-center justify-center rounded-md text-muted hover:text-foreground has-checked:bg-subtle has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-focus"
-        >
-          <input
-            type="radio"
-            name="theme"
-            value={value}
-            checked={selected === value}
-            onChange={() => setTheme(value)}
-            className="sr-only"
-          />
-          <Icon size={18} />
-          {/* Screen readers read this text; sighted users see the icon and the tooltip. */}
-          <span className="sr-only">{label}</span>
-        </label>
-      ))}
+      {OPTIONS.map((option) => {
+        const Icon = option.Icon;
+        const isSelected = isMounted && theme === option.value;
+
+        return (
+          // The label is the visible button. The radio inside is hidden but still focusable and clickable.
+          <label
+            key={option.value}
+            title={option.label}
+            className="flex size-11 cursor-pointer items-center justify-center rounded-md text-muted hover:text-foreground has-checked:bg-subtle has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-focus"
+          >
+            <input
+              type="radio"
+              name="theme"
+              value={option.value}
+              checked={isSelected}
+              onChange={() => setTheme(option.value)}
+              className="sr-only"
+            />
+            <Icon size={18} />
+            {/* Screen readers read this text; sighted users see the icon and the tooltip. */}
+            <span className="sr-only">{option.label}</span>
+          </label>
+        );
+      })}
     </fieldset>
   );
 };

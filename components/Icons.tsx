@@ -3,8 +3,19 @@
 import type { SVGProps } from "react";
 import type { IconBaseProps } from "react-icons";
 import {
+  LuArrowLeft,
   LuArrowRight,
+  LuCheck,
+  LuCircleCheck,
+  LuClock,
+  LuCopy,
+  LuExternalLink,
+  LuFileCode,
+  LuFolder,
+  LuGitBranch,
+  LuGitCommitHorizontal,
   LuGithub,
+  LuInfo,
   LuLoaderCircle,
   LuLock,
   LuMonitor,
@@ -32,6 +43,29 @@ export const SunIcon = (props: IconBaseProps) => <LuSun {...base} {...props} />;
 export const MonitorIcon = (props: IconBaseProps) => <LuMonitor {...base} {...props} />;
 
 export const MoonIcon = (props: IconBaseProps) => <LuMoon {...base} {...props} />;
+
+// Report page icons.
+export const ArrowLeftIcon = (props: IconBaseProps) => <LuArrowLeft {...base} {...props} />;
+
+export const BranchIcon = (props: IconBaseProps) => <LuGitBranch {...base} {...props} />;
+
+export const CommitIcon = (props: IconBaseProps) => <LuGitCommitHorizontal {...base} {...props} />;
+
+export const FolderIcon = (props: IconBaseProps) => <LuFolder {...base} {...props} />;
+
+export const ClockIcon = (props: IconBaseProps) => <LuClock {...base} {...props} />;
+
+export const FileCodeIcon = (props: IconBaseProps) => <LuFileCode {...base} {...props} />;
+
+export const ExternalLinkIcon = (props: IconBaseProps) => <LuExternalLink {...base} {...props} />;
+
+export const CopyIcon = (props: IconBaseProps) => <LuCopy {...base} {...props} />;
+
+export const CheckIcon = (props: IconBaseProps) => <LuCheck {...base} {...props} />;
+
+export const CircleCheckIcon = (props: IconBaseProps) => <LuCircleCheck {...base} {...props} />;
+
+export const InfoIcon = (props: IconBaseProps) => <LuInfo {...base} {...props} />;
 
 // Custom brand logo: a lens with an "upgrade" arrow inside.
 export const LogoIcon = ({ size = 26, ...props }: SVGProps<SVGSVGElement> & { size?: number }) => (
