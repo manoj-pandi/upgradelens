@@ -1,13 +1,10 @@
-// What each rule checks, in plain words. Used by the UI (Home and Report pages).
-// The detection logic itself lives in lib/scanner.ts.
-
 export type RuleKind = "removed" | "behavior";
 
 export interface RuleMeta {
   id: string;
   kind: RuleKind;
-  code: string;        // what the old code looks like
-  description: string; // why it breaks, in one line
+  code: string;
+  description: string;
 }
 
 export const RULES: RuleMeta[] = [
@@ -26,14 +23,11 @@ export const RULES: RuleMeta[] = [
   { id: "C3", kind: "behavior", code: "express.urlencoded()", description: "Default changed to extended: false" },
 ];
 
-// Look up a rule by its id, e.g. RULE_BY_ID.get("R1"). Used by the report page.
-// A Map is like an object made for lookups: map.set(key, value) to add, map.get(key) to read.
 export const RULE_BY_ID = new Map<string, RuleMeta>();
 for (const rule of RULES) {
   RULE_BY_ID.set(rule.id, rule);
 }
 
-// The rules split into the two groups shown on the Home page.
 export const REMOVED_RULES = RULES.filter((rule) => rule.kind === "removed");
 export const BEHAVIOR_RULES = RULES.filter((rule) => rule.kind === "behavior");
 

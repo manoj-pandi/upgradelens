@@ -1,7 +1,5 @@
-"use client"; // Error pages must be client components (see components/ErrorMessage.tsx)
+"use client";
 
-// Shown when a report page crashes, e.g. the database can't be reached.
-// The header and footer from app/report/layout.tsx stay on screen around it.
 import ErrorMessage from "@/components/ErrorMessage";
 
 interface ReportErrorProps {

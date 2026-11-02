@@ -1,5 +1,3 @@
-// Shown for any URL that doesn't exist, e.g. /hello.
-// This page renders inside the root layout, which has no header or footer, so we add them here.
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";

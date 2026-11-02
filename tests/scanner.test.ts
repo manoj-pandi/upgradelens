@@ -1,15 +1,11 @@
-// Tests for lib/scanner.ts: does each rule find the old code, and stay quiet on new code?
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { scanFile } from "@/lib/scanner";
 
-// Reads a sample file from tests/fixtures/.
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
-// Scans a small piece of code and returns just the rule IDs found, e.g. ["R1", "R7"].
 const ruleIds = (code: string, filename = "app.js") => scanFile(code, filename).map((f) => f.ruleId);
 
-// Wraps code in a route handler, so `req` and `res` are real handler parameters (gives "high" confidence).
 const inRoute = (body: string) => `app.get("/x", (req, res) => { ${body} });`;
 
 describe("fixtures", () => {
@@ -32,7 +28,6 @@ describe("fixtures", () => {
       ["C1", 20],
       ["R5", 20],
     ]);
-    // Every one of them is inside a real route handler, so we're sure about all of them.
     expect(findings.every((f) => f.confidence === "high")).toBe(true);
   });
 
@@ -54,7 +49,6 @@ describe("rules", () => {
 
   it("R3: req.param(name)", () => {
     expect(ruleIds(inRoute(`req.param("id");`))).toEqual(["R3"]);
-    // app.param("id", fn) is a different, still-valid API
     expect(ruleIds(`app.param("id", fn); router.param("id", fn);`)).toEqual([]);
   });
 
@@ -98,7 +92,6 @@ describe("rules", () => {
     expect(ruleIds(`app.get("/:id?", h);`)).toEqual(["C1"]);
     expect(ruleIds(`router.post("/(a|b)", h);`)).toEqual(["C1"]);
     expect(ruleIds(`app.use("*", h);`)).toEqual(["C1"]);
-    // New syntax, settings like app.get("env"), and non-path strings are fine
     expect(ruleIds(`app.get("/files/*splat", h); app.get("/:file{.:ext}", h); app.get("env");`)).toEqual([]);
   });
 
@@ -129,13 +122,43 @@ describe("fix text and confidence", () => {
 
   it("suggests new route syntax for C1", () => {
     expect(scanFile(`app.get("/:file.:ext?", h);`, "app.js")[0].fix).toBe("'/:file{.:ext}'");
-    expect(scanFile(`app.get("/files/*", h);`, "app.js")[0].fix).toContain("'/files/*splat'");
+
+    const [wildcard] = scanFile(`app.get("/files/*", h);`, "app.js");
+    expect(wildcard.fix).toBe("'/files/*splat'");
+    expect(wildcard.note).toContain("'/files{/*splat}'");
   });
 
   it("is 'medium' when res isn't a route handler parameter", () => {
     const [finding] = scanFile(`const helper = (res) => res.send(500);`, "app.js");
     expect(finding.ruleId).toBe("R7");
     expect(finding.confidence).toBe("medium");
+  });
+
+  it("keeps explanations out of the fix, so Copy only copies code", () => {
+    const code = `
+      app.use(express.urlencoded());
+      app.get("/x", (req, res) => { req.param("id"); req.query.page = 1; });
+      app.get("/(a|b)", h);
+    `;
+    const [c3, r3, c2, c1] = scanFile(code, "app.js");
+
+    expect(c3.fix).toBe("express.urlencoded({ extended: true })");
+    expect(c3.note).toContain("nested fields");
+
+    expect(r3.fix).toBe("req.params.id");
+    expect(r3.note).toContain("req.body.id or req.query.id");
+
+    expect(c2.fix).toBe("const query = { ...req.query };");
+
+    expect(c1.ruleId).toBe("C1");
+    expect(c1.fix).toBeNull();
+    expect(c1.note).toContain("array of paths");
+  });
+
+  it("leaves out `note` when there's no extra advice", () => {
+    const [finding] = scanFile(inRoute(`res.send(404);`), "app.js");
+    expect(finding.fix).toBe("res.sendStatus(404)");
+    expect(finding).not.toHaveProperty("note");
   });
 
   it("reports the right line and column", () => {
@@ -183,11 +206,12 @@ describe("phase 9 fixes", () => {
   it("C1: drops regular expressions from parameters", () => {
     const [finding] = scanFile(`app.get("/user/:id(\\\\d+)", h);`, "app.js");
     expect(finding.ruleId).toBe("C1");
-    expect(finding.fix).toContain("'/user/:id', then check the value's format");
+    expect(finding.fix).toBe("'/user/:id'");
+    expect(finding.note).toContain("Check the value's format");
   });
 
   it("C1: handles an optional parameter with a regular expression", () => {
-    expect(scanFile(`app.get("/user/:id(\\\\d+)?", h);`, "app.js")[0].fix).toContain("'/user{/:id}'");
+    expect(scanFile(`app.get("/user/:id(\\\\d+)?", h);`, "app.js")[0].fix).toBe("'/user{/:id}'");
   });
 
   it("C1: checks app.route() paths too", () => {
@@ -215,7 +239,6 @@ describe("phase 9 fixes", () => {
     expect(ruleIds(`const { urlencoded } = require("express"); app.use(urlencoded());`)).toEqual(["C3"]);
     expect(ruleIds(`import { urlencoded } from "express"; app.use(urlencoded({ limit: "1mb" }));`)).toEqual(["C3"]);
     expect(ruleIds(`const { urlencoded: parseForm } = express; app.use(parseForm());`)).toEqual(["C3"]);
-    // A urlencoded() that doesn't come from express is someone else's function
     expect(ruleIds(`const { urlencoded } = require("other"); app.use(urlencoded());`)).toEqual([]);
   });
 });

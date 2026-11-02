@@ -1,7 +1,5 @@
-"use client"; // Error pages must be client components (see components/ErrorMessage.tsx)
+"use client";
 
-// Shown when any other page crashes. Report pages have their own: app/report/[id]/error.tsx.
-// It renders inside the root layout, so the theme and fonts still work.
 import ErrorMessage from "@/components/ErrorMessage";
 
 interface AppErrorProps {

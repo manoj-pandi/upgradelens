@@ -16,7 +16,6 @@ const HashCleaner = () => {
       const hash = window.location.hash;
       if (!hash) return;
 
-      // A new hash (e.g. "#how" -> "#rules") starts a fresh watch.
       if (hash !== watchedHash) {
         watchedHash = hash;
         seen = false;

@@ -1,4 +1,3 @@
-// One problem in the code: which rule, which line, the old code, the fix, and why it breaks.
 import CopyButton from "./CopyButton";
 import KindBadge from "./KindBadge";
 import { ExternalLinkIcon } from "../Icons";
@@ -13,14 +12,13 @@ interface FindingCardProps {
   sha: string;
 }
 
-// "removed" = the old code (orange, "−"), "added" = the fix (green, "+"), like a diff on GitHub.
 type CodeTone = "removed" | "added";
 
 interface CodeBlockProps {
   label: string;
   code: string;
   tone: CodeTone;
-  copyLabel?: string; // when set, shows a Copy button with this screen-reader label
+  copyLabel?: string;
 }
 
 const TONE_STYLES: Record<CodeTone, { box: string; header: string; sign: string }> = {
@@ -28,7 +26,6 @@ const TONE_STYLES: Record<CodeTone, { box: string; header: string; sign: string 
   added: { box: "border-added-line", header: "border-added-line bg-added-bg text-added", sign: "+" },
 };
 
-// A labelled box of code. Long lines scroll sideways inside the box instead of stretching the page.
 const CodeBlock = ({ label, code, tone, copyLabel }: CodeBlockProps) => {
   const styles = TONE_STYLES[tone];
 
@@ -36,7 +33,6 @@ const CodeBlock = ({ label, code, tone, copyLabel }: CodeBlockProps) => {
     <div className={`flex min-w-0 flex-col overflow-hidden rounded-[10px] border ${styles.box}`}>
       <div className={`flex min-h-11 items-center justify-between gap-2 border-b pl-3 ${styles.header}`}>
         <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
-          {/* The sign is decoration; the label already says what this box is */}
           <span aria-hidden="true" className="font-mono text-sm">{styles.sign}</span>
           {label}
         </span>
@@ -54,7 +50,6 @@ const FindingCard = ({ finding, owner, repo, sha }: FindingCardProps) => {
 
   return (
     <li className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4 sm:p-5">
-      {/* Top row: kind, rule, and a link to the exact line on GitHub */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {rule && <KindBadge kind={rule.kind} />}
         <span className="font-mono text-sm">
@@ -75,7 +70,6 @@ const FindingCard = ({ finding, owner, repo, sha }: FindingCardProps) => {
 
       <p>{finding.message}</p>
 
-      {/* "medium" = the object looks like Express's req/res, but we couldn't prove it */}
       {finding.confidence === "medium" && (
         <p className="text-sm text-muted">
           <span className="font-semibold text-foreground">Check by hand:</span> this call isn&apos;t inside a
@@ -83,11 +77,19 @@ const FindingCard = ({ finding, owner, repo, sha }: FindingCardProps) => {
         </p>
       )}
 
-      {/* Old code and fix side by side on wide screens, stacked on phones */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <CodeBlock label="Your code" code={finding.code} tone="removed" />
-        <CodeBlock label="Fix" code={finding.fix} tone="added" copyLabel={`Copy fix for line ${finding.line}`} />
+        {finding.fix && (
+          <CodeBlock label="Fix" code={finding.fix} tone="added" copyLabel={`Copy fix for line ${finding.line}`} />
+        )}
       </div>
+
+      {finding.note && (
+        <p className="text-sm text-muted">
+          <span className="font-semibold text-foreground">{finding.fix ? "Note:" : "How to fix:"}</span>{" "}
+          {finding.note}
+        </p>
+      )}
     </li>
   );
 };

@@ -1,7 +1,5 @@
 "use client";
 
-// A three-way switch in the header: Light, System, or Dark.
-// It uses real radio inputs, so keyboard arrows and screen readers work without extra code.
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { MonitorIcon, MoonIcon, SunIcon } from "./Icons";
@@ -13,20 +11,8 @@ const OPTIONS = [
 ];
 
 // ---------- Are we in the browser yet? ----------
-// The server can't know which theme the user saved (it's stored in the browser), so on the server
-// (and the browser's first render) we show no option as selected. Otherwise the server's HTML and the
-// browser's HTML would differ, and React would warn about a "hydration mismatch".
-//
-// The usual way is useState(false) + useEffect(() => setIsMounted(true)). This project's lint rules
-// reject that ("react-hooks/set-state-in-effect"), because it renders the component twice.
-//
-// useSyncExternalStore is React's built-in way to read a value that can differ between server and browser.
-// It takes three functions:
-//   1. subscribe: how to listen for changes. Our value never changes, so it does nothing.
-//   2. the value in the browser: true
-//   3. the value on the server: false
 const subscribeToNothing = () => {
-  return () => {}; // the "stop listening" function, also nothing to do
+  return () => {};
 };
 const useIsInBrowser = () => {
   return useSyncExternalStore(
@@ -49,7 +35,6 @@ const ThemeToggle = () => {
         const isSelected = isMounted && theme === option.value;
 
         return (
-          // The label is the visible button. The radio inside is hidden but still focusable and clickable.
           <label
             key={option.value}
             title={option.label}
@@ -64,7 +49,6 @@ const ThemeToggle = () => {
               className="sr-only"
             />
             <Icon size={18} />
-            {/* Screen readers read this text; sighted users see the icon and the tooltip. */}
             <span className="sr-only">{option.label}</span>
           </label>
         );

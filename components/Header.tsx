@@ -1,10 +1,8 @@
-
 import Link from "next/link";
 import Container from "./Container";
 import HashCleaner from "./HashCleaner";
 import { GitHubIcon, LogoIcon } from "./Icons";
 import ThemeToggle from "./ThemeToggle";
-
 
 const NAV_LINKS = [
   { href: "/#how", label: "How it works" },
@@ -18,7 +16,6 @@ interface HeaderProps {
 const Header = ({ githubUrl }: HeaderProps) => {
   return (
     <header className="border-b border-line bg-surface">
-      {/* Hidden until a keyboard user presses Tab: lets them jump past the header straight to the page content */}
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:font-semibold focus:text-primary-foreground"
@@ -35,9 +32,6 @@ const Header = ({ githubUrl }: HeaderProps) => {
         </Link>
 
         <nav aria-label="Main" className="flex items-center gap-1">
-          {/* On small screens there's no room for everything, so some links are hidden:
-              the section links show from 768px wide (md:flex), the GitHub button from 640px (sm:flex).
-              The sections are right there on the Home page, and the GitHub link is also in the footer. */}
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}

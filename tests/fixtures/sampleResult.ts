@@ -1,4 +1,3 @@
-// A small but complete scan result, like lib/scanRepo.ts would return. Shared by the database tests.
 import type { ScanResult } from "@/lib/scanRepo";
 
 export const sampleResult = (overrides: Partial<ScanResult> = {}): ScanResult => ({

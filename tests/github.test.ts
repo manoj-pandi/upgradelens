@@ -1,24 +1,18 @@
-// Tests for lib/github.ts. None of them talk to the real GitHub:
-// we replace ("mock") the one GitHub call we need, so tests are fast, free, and work offline.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RequestError } from "octokit";
 import { MAX_FILES, isCodeFile, listCodeFiles, octokit, parseRepoUrl, toUserError } from "@/lib/github";
 
-// Builds a fake GitHub error with a status code and optional response headers.
 const githubError = (status: number, message = "error", headers: Record<string, string> = {}) =>
   new RequestError(message, status, {
     request: { method: "GET", url: "https://api.github.com/x", headers: {} },
     response: { status, url: "https://api.github.com/x", headers, data: {} },
   });
 
-// Makes octokit.rest.git.getTree return this list of files instead of calling GitHub.
 const mockTree = (tree: { path: string; type?: string; size?: number }[], truncated = false) => {
   const entries = tree.map((entry, i) => ({ type: "blob", size: 100, sha: `sha${i}`, ...entry }));
-  // "as never" because we only fill in the fields our code reads, not GitHub's full response type
   vi.spyOn(octokit.rest.git, "getTree").mockResolvedValue({ data: { tree: entries, truncated } } as never);
 };
 
-// Put the real getTree back after each test.
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -48,7 +42,7 @@ describe("isCodeFile", () => {
   });
 
   it("only skips whole folder names, not names that contain them", () => {
-    expect(isCodeFile("src/builder/a.js")).toBe(true); // "builder" is not "build"
+    expect(isCodeFile("src/builder/a.js")).toBe(true);
   });
 });
 

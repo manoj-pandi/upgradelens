@@ -1,41 +1,33 @@
 @import "tailwindcss";
 
-/* Make Tailwind's `dark:` variant follow the "dark" class that next-themes puts on <html>,
-   instead of only the operating system setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Light theme colors. Components never use raw colors; they use these tokens,
-   so switching the theme only means swapping these values. */
 :root {
-  color-scheme: light; /* native scrollbars and form controls match the theme */
+  color-scheme: light;
   --background: #fafaf9;
-  --surface: #ffffff; /* cards, header, footer */
-  --subtle: #f4f4f5; /* hover background on surfaces */
+  --surface: #ffffff;
+  --subtle: #f4f4f5;
   --foreground: #18181b;
   --muted: #52525b;
   --line: #e4e4e7;
-  --line-strong: #d4d4d8; /* input borders, a bit darker than normal lines */
+  --line-strong: #d4d4d8;
   --link: #1d4ed8;
   --focus: #2563eb;
   --danger: #b91c1c;
   --primary: #18181b;
   --primary-hover: #27272a;
   --primary-foreground: #ffffff;
-  /* "Removed API" findings (orange) */
   --removed: #9a3412;
   --removed-bg: #fff7ed;
   --removed-line: #fed7aa;
-  /* "Behavior change" findings (blue) */
   --behavior: #1e40af;
   --behavior-bg: #eff6ff;
   --behavior-line: #bfdbfe;
-  /* Added lines in the Home page code preview (green) */
   --added: #166534;
   --added-bg: #f0fdf4;
   --added-line: #bbf7d0;
 }
 
-/* Dark theme: same token names, darker backgrounds and lighter text. */
 .dark {
   color-scheme: dark;
   --background: #09090b;
@@ -62,8 +54,6 @@
   --added-line: #14532d;
 }
 
-/* Turn the tokens into Tailwind classes, e.g. --color-surface → bg-surface, text-surface, border-surface.
-   "inline" means the class reads the variable directly, so it changes when the theme changes. */
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -91,16 +81,12 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* Animations, used as classes like `animate-scan`. Always paired with `motion-safe:` in components,
-   so people who turned on "Reduce motion" in their OS just see the finished state.
-   "both" keeps the start state during any delay and the end state after the animation finishes. */
 @theme {
   --animate-scan: scan 1.6s ease-in-out both;
   --animate-found: found 0.4s ease-out both;
   --animate-appear: appear 0.5s ease-out both;
   --animate-grow: grow 0.8s ease-out both;
 
-  /* A glowing line that slides from the top of the box to the bottom, then fades out */
   @keyframes scan {
     from {
       top: 0;
@@ -115,7 +101,6 @@
     }
   }
 
-  /* Only a "from" step: it animates from plain text to the element's own colors (the line "gets found") */
   @keyframes found {
     from {
       background-color: transparent;
@@ -123,7 +108,6 @@
     }
   }
 
-  /* Fades in while moving up a little */
   @keyframes appear {
     from {
       opacity: 0;
@@ -131,7 +115,6 @@
     }
   }
 
-  /* Grows from zero width (pair with origin-left) */
   @keyframes grow {
     from {
       transform: scaleX(0);
@@ -146,7 +129,6 @@
     font-family: var(--font-sans);
   }
 
-  /* A clear focus ring for keyboard users on every link and button, in both themes. */
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
@@ -154,8 +136,6 @@
 }
 
 @layer components {
-  /* Faint dot grid behind the Home page hero.
-     The background draws one small dot per 22px square; the mask fades the dots out toward the bottom and sides. */
   .dot-grid {
     background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
     background-size: 22px 22px;

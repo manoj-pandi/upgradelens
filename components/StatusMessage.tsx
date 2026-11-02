@@ -1,11 +1,9 @@
-// A centered message with a title, a short explanation, and buttons or links underneath.
-// Used by the "not found" and "something went wrong" pages so they all look the same.
 import type { ReactNode } from "react";
 
 interface StatusMessageProps {
   title: string;
-  children: ReactNode; // the explanation text
-  actions: ReactNode; // buttons or links, e.g. "Try again" and "Scan a repo"
+  children: ReactNode;
+  actions: ReactNode;
 }
 
 const StatusMessage = ({ title, children, actions }: StatusMessageProps) => {

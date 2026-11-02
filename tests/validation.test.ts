@@ -1,8 +1,6 @@
-// Tests for lib/validation.ts: the rules for the repo URL and folder that the form and the API share.
 import { describe, expect, it } from "vitest";
 import { folderSchema, repoUrlSchema } from "@/lib/validation";
 
-// Returns the error message for a bad value, or undefined if the value is valid.
 const errorFor = (schema: typeof repoUrlSchema | typeof folderSchema, value: string) =>
   schema.safeParse(value).error?.issues[0]?.message;
 

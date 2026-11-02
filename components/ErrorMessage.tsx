@@ -1,20 +1,16 @@
 "use client";
 
-// The "something went wrong" message used by the error.tsx pages.
-// It's a client component because error pages run in the browser: React catches the crash there
-// and shows this instead of a blank screen.
 import { useEffect } from "react";
 import Link from "next/link";
 import StatusMessage from "./StatusMessage";
 
 interface ErrorMessageProps {
   title: string;
-  error: unknown; // what was thrown. In production, Next.js hides the details so secrets can't leak.
-  retry: () => void; // asks Next.js to load the page again
+  error: unknown;
+  retry: () => void;
 }
 
 const ErrorMessage = ({ title, error, retry }: ErrorMessageProps) => {
-  // Print the error in the browser console, to help with debugging.
   useEffect(() => {
     console.error(error);
   }, [error]);

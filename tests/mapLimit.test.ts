@@ -1,13 +1,10 @@
-// Tests for lib/mapLimit.ts: results stay in order, and never more than `limit` jobs run at once.
 import { describe, expect, it } from "vitest";
 import { mapLimit } from "@/lib/mapLimit";
 
-// Waits for `ms` milliseconds.
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("mapLimit", () => {
   it("keeps the original order, even when later items finish first", async () => {
-    // Item 0 is the slowest, item 4 the fastest.
     const results = await mapLimit([0, 1, 2, 3, 4], 3, async (n) => {
       await wait(25 - n * 5);
       return n * 10;

@@ -1,8 +1,5 @@
-// Shown instantly while the report page loads: grey placeholder blocks in the same places as the real content,
-// so the page doesn't jump around when the report appears.
 import Container from "@/components/Container";
 
-// One grey placeholder block. `animate-pulse` gently fades it in and out to show something is happening.
 const Block = ({ className }: { className: string }) => (
   <div className={`animate-pulse rounded-[10px] bg-subtle ${className}`} aria-hidden="true" />
 );
@@ -10,7 +7,6 @@ const Block = ({ className }: { className: string }) => (
 const ReportLoading = () => {
   return (
     <Container className="flex flex-col gap-8 py-10 sm:py-14">
-      {/* Screen readers hear this instead of the grey blocks */}
       <p role="status" className="sr-only">Loading report…</p>
 
       <Block className="h-5 w-40" />

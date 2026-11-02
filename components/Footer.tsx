@@ -1,4 +1,3 @@
-// The bottom bar on every page: what's coming next, where the idea came from, and the source code.
 import Container from "./Container";
 import { GITHUB_URL } from "@/lib/site";
 
@@ -15,7 +14,6 @@ const Footer = () => {
             Self-Maintaining APIs
           </a>{" "}
           request ·{" "}
-          {/* Also in the header, but hidden there on phones */}
           <a href={GITHUB_URL} className={linkStyle}>
             Source on GitHub
           </a>

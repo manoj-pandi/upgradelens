@@ -1,4 +1,3 @@
-// All findings in one file, under the file's path.
 import FindingCard from "./FindingCard";
 import { ExternalLinkIcon, FileCodeIcon } from "../Icons";
 import { fileLink } from "@/lib/links";
@@ -16,10 +15,8 @@ const FileGroup = ({ file, owner, repo, sha }: FileGroupProps) => {
 
   return (
     <section className="flex flex-col gap-3">
-      {/* File header: path, number of findings, and a link to the whole file on GitHub */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <FileCodeIcon className="text-muted" />
-        {/* break-all: long paths wrap instead of overflowing on phones */}
         <h3 className="font-mono text-[15px] font-semibold break-all">{file.path}</h3>
         <span className="text-sm text-muted">
           {count} {count === 1 ? "finding" : "findings"}
@@ -38,7 +35,6 @@ const FileGroup = ({ file, owner, repo, sha }: FileGroupProps) => {
 
       <ul className="flex flex-col gap-3">
         {file.findings.map((finding) => (
-          // line + column + rule is unique: one rule can't match the same spot twice
           <FindingCard
             key={`${finding.line}:${finding.column}:${finding.ruleId}`}
             finding={finding}

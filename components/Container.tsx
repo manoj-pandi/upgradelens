@@ -1,9 +1,8 @@
-// Centers content and keeps the same width and side padding on every page.
 import type { ReactNode } from "react";
 
 interface ContainerProps {
   children: ReactNode;
-  className?: string; // extra classes for layout, e.g. padding or flex
+  className?: string;
 }
 
 const Container = ({ children, className = "" }: ContainerProps) => {

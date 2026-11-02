@@ -1,5 +1,3 @@
-// A small colored label for a finding: orange "App crash" or blue "Silent bug".
-// Same colors as the "What it checks" section on the Home page.
 import type { RuleKind } from "@/lib/ruleMeta";
 
 const STYLES: Record<RuleKind, string> = {

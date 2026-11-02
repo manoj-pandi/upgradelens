@@ -1,11 +1,8 @@
-// Honest small print: tells the user when the scan didn't cover everything.
-// Shows nothing when every file was scanned.
 import { InfoIcon } from "../Icons";
 import { MAX_FILES } from "@/lib/github";
 import type { SavedReport } from "@/lib/reports";
 import type { SkipReason } from "@/lib/scanRepo";
 
-// Why a file was skipped, in plain words.
 const REASON_TEXT: Record<SkipReason, string> = {
   "parse-error": "couldn't be parsed (syntax error or unsupported syntax)",
   "download-error": "couldn't be downloaded from GitHub",
@@ -15,7 +12,6 @@ const ReportNotices = ({ report }: { report: SavedReport }) => {
   const truncated = report.truncated;
   const skipped = report.skipped;
 
-  // Everything was scanned: nothing to tell the user.
   if (!truncated && skipped.length === 0) {
     return null;
   }
@@ -31,7 +27,6 @@ const ReportNotices = ({ report }: { report: SavedReport }) => {
       )}
 
       {skipped.length > 0 && (
-        // <details> is a built-in "click to expand" element: no JavaScript needed, and keyboard-friendly.
         <details>
           <summary className="flex min-h-11 cursor-pointer items-center gap-2">
             <InfoIcon className="shrink-0" />

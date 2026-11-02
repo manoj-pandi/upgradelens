@@ -1,25 +1,23 @@
-// Tests for app/api/scan/route.ts. We call the POST function directly with a fake Request,
-// and replace ("mock") GitHub scanning and the database, so these tests need neither.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 
-// vi.mock replaces a whole module with fakes, for every file that imports it (including route.ts).
-// vi.fn() is an empty fake function; each test decides what it returns.
-// Note: Vitest moves vi.mock calls to the top of the file automatically, so they apply before the imports below.
 vi.mock("@/lib/scanRepo", () => ({ resolveRepo: vi.fn(), scanRepo: vi.fn() }));
 vi.mock("@/lib/reports", () => ({ findReportId: vi.fn(), saveReport: vi.fn() }));
+vi.mock("@/lib/scanLimit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/scanLimit")>()),
+  checkScanLimit: vi.fn(),
+}));
 
 import { POST } from "@/app/api/scan/route";
 import { findReportId, saveReport } from "@/lib/reports";
 import { ScanError } from "@/lib/scanError";
+import { checkScanLimit } from "@/lib/scanLimit";
 import { resolveRepo, scanRepo } from "@/lib/scanRepo";
 import { sampleResult } from "./fixtures/sampleResult";
 
 const TARGET = { owner: "o", repo: "r", branch: "main", sha: "abc" };
 
-// Calls the route with this body and returns the status code and the parsed JSON answer.
-// A string body is sent as-is (used for the "not JSON" test); anything else is turned into JSON.
-const callRoute = async (body: unknown) => {
+const callRoute = async (body: unknown, headers: Record<string, string> = {}) => {
   let bodyText: string;
   if (typeof body === "string") {
     bodyText = body;
@@ -29,7 +27,7 @@ const callRoute = async (body: unknown) => {
 
   const request = new Request("http://localhost/api/scan", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: bodyText,
   });
   const response = await POST(request);
@@ -37,12 +35,10 @@ const callRoute = async (body: unknown) => {
   return { status: response.status, json: json };
 };
 
-// Clear what each fake returned and how it was called, so tests don't affect each other.
 afterEach(() => {
   vi.resetAllMocks();
 });
 
-// Some tests trigger console.error on purpose. This keeps the test output clean.
 const hideErrorLogs = () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 };
@@ -60,7 +56,7 @@ describe("POST /api/scan", () => {
 
     expect(status).toBe(400);
     expect(json.error).toBe("Use a repo URL like https://github.com/owner/repo");
-    expect(resolveRepo).not.toHaveBeenCalled(); // never talks to GitHub for bad input
+    expect(resolveRepo).not.toHaveBeenCalled();
   });
 
   it("returns the saved report without scanning again (cache hit)", async () => {
@@ -71,8 +67,31 @@ describe("POST /api/scan", () => {
 
     expect(status).toBe(200);
     expect(json).toEqual({ id: "saved-id", cached: true });
-    // The folder was cleaned by the schema ("src" → "src/") before looking it up
     expect(findReportId).toHaveBeenCalledWith({ owner: "o", repo: "r", sha: "abc", folder: "src/" });
+    expect(scanRepo).not.toHaveBeenCalled();
+    expect(checkScanLimit).not.toHaveBeenCalled();
+  });
+
+  it("checks the visitor's scan limit before a new scan, using their IP", async () => {
+    vi.mocked(resolveRepo).mockResolvedValue(TARGET);
+    vi.mocked(findReportId).mockResolvedValue(null);
+    vi.mocked(scanRepo).mockResolvedValue(sampleResult());
+    vi.mocked(saveReport).mockResolvedValue("new-id");
+
+    await callRoute({ url: "https://github.com/o/r" }, { "x-forwarded-for": "203.0.113.7, 10.0.0.1" });
+
+    expect(checkScanLimit).toHaveBeenCalledWith("203.0.113.7");
+  });
+
+  it("answers 429 and doesn't scan when the visitor is over the limit", async () => {
+    vi.mocked(resolveRepo).mockResolvedValue(TARGET);
+    vi.mocked(findReportId).mockResolvedValue(null);
+    vi.mocked(checkScanLimit).mockRejectedValue(new ScanError("You've started 5 new scans in the last hour.", 429));
+
+    const { status, json } = await callRoute({ url: "https://github.com/o/r" });
+
+    expect(status).toBe(429);
+    expect(json.error).toContain("5 new scans");
     expect(scanRepo).not.toHaveBeenCalled();
   });
 
@@ -86,7 +105,7 @@ describe("POST /api/scan", () => {
 
     expect(status).toBe(201);
     expect(json).toEqual({ id: "new-id", cached: false });
-    expect(findReportId).toHaveBeenCalledWith({ owner: "o", repo: "r", sha: "abc", folder: "" }); // "" = whole repo
+    expect(findReportId).toHaveBeenCalledWith({ owner: "o", repo: "r", sha: "abc", folder: "" });
     expect(scanRepo).toHaveBeenCalledWith(TARGET, undefined);
   });
 
