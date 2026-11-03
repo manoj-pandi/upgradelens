@@ -8,7 +8,7 @@ Paste a public GitHub repo. UpgradeLens points to **every line that breaks when 
 
 It only **reads** the code and never runs it.
 
-[**🚀 Live demo**](#) &nbsp;·&nbsp; [How it works](#-how-it-works) &nbsp;·&nbsp; [What it detects](#-what-it-detects) &nbsp;·&nbsp; [Run it locally](#-run-it-locally)
+[**🚀 Live demo**](https://upgradelens.vercel.app/) &nbsp;·&nbsp; [How it works](#-how-it-works) &nbsp;·&nbsp; [What it detects](#-what-it-detects) &nbsp;·&nbsp; [Run it locally](#-run-it-locally)
 
 ![Version](https://img.shields.io/badge/version-0.1.0-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
