@@ -7,6 +7,7 @@ import ThemeToggle from "./ThemeToggle";
 const NAV_LINKS = [
   { href: "/#how", label: "How it works" },
   { href: "/#rules", label: "What it checks" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 interface HeaderProps {
