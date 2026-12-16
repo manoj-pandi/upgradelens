@@ -95,3 +95,14 @@ export const getReport = async (id: string): Promise<SavedReport | null> => {
   }
   return toSavedReport(String(doc._id), doc);
 };
+
+// Loads a saved scan by its cache key (the same key the scan route uses).
+export const findReport = async (key: ReportKey): Promise<SavedReport | null> => {
+  await getReady();
+
+  const doc = await Report.findOne(normalizeKey(key)).lean();
+  if (!doc) {
+    return null;
+  }
+  return toSavedReport(String(doc._id), doc);
+};

@@ -3,7 +3,7 @@ import traverse from "@babel/traverse";
 import type * as t from "@babel/types";
 import { getParserPlugins, type Finding } from "../scanner";
 import { RULE_FIXES, type TextEdit } from "./rules";
-import { isAutoFixable } from "./safeRules";
+import { REVIEW_REASONS, whyNotAutoFixable } from "./safeRules";
 
 export interface SkippedFix {
   finding: Finding;
@@ -17,7 +17,8 @@ export interface FixResult {
 }
 
 export const SKIP_REASONS = {
-  notSafe: "Needs your review: this rule is never fixed automatically.",
+  notSafe: REVIEW_REASONS.ruleNeverAutoFixed,
+  notSure: REVIEW_REASONS.notSure,
   fileDidNotParse: "The file could not be parsed for fixing.",
   notFound: "Couldn't find the flagged code at this line and column.",
   chained: "Part of a method chain, so please fix it by hand.",
@@ -80,7 +81,9 @@ interface FixOutcome {
 
 const getFixEdits = (finding: Finding, callsByPosition: Map<string, t.CallExpression[]>, code: string): FixOutcome => {
   const ruleFix = RULE_FIXES[finding.ruleId];
-  if (!isAutoFixable(finding) || ruleFix === undefined) return { edits: [], reason: SKIP_REASONS.notSafe };
+  const reviewReason = whyNotAutoFixable(finding);
+  if (reviewReason !== null) return { edits: [], reason: reviewReason };
+  if (ruleFix === undefined) return { edits: [], reason: SKIP_REASONS.notSafe };
 
   const calls = callsByPosition.get(positionKey(finding.line, finding.column)) ?? [];
   if (calls.length === 0) return { edits: [], reason: SKIP_REASONS.notFound };
@@ -89,7 +92,7 @@ const getFixEdits = (finding: Finding, callsByPosition: Map<string, t.CallExpres
   const call = calls[0];
   if (!ruleFix.matches(call)) return { edits: [], reason: SKIP_REASONS.wrongShape };
 
-  const risk = ruleFix.findRisk ? ruleFix.findRisk(call) : null;
+  const risk = ruleFix.findRisk ? ruleFix.findRisk(call, code) : null;
   if (risk !== null) return { edits: [], reason: risk };
 
   return { edits: ruleFix.getEdits(call, code), reason: null };

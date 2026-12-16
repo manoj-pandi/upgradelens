@@ -7,6 +7,7 @@ import {
   LuCircleCheck,
   LuClock,
   LuCopy,
+  LuDownload,
   LuExternalLink,
   LuFileCode,
   LuFolder,
@@ -80,3 +81,5 @@ export const LogoIcon = ({ size = 26, ...props }: SVGProps<SVGSVGElement> & { si
     <path d="M8 10l2.5-2.5L13 10" />
   </svg>
 );
+
+export const DownloadIcon = (props: IconBaseProps) => <LuDownload {...base} {...props} />;

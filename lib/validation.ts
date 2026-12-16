@@ -37,3 +37,16 @@ export const scanRequestSchema = z.object({
 
 export type ScanRequest = z.infer<typeof scanRequestSchema>;
 export type ScanField = keyof ScanRequest;
+
+// ---------- Fixes and pull requests ----------
+
+// Same character rules as the repo URL above. A full 40-character commit SHA,
+// so a request always points at one exact commit.
+export const fixRequestSchema = z.object({
+  owner: z.string().regex(/^[A-Za-z0-9-]{1,39}$/, "Invalid repo owner."),
+  repo: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/, "Invalid repo name."),
+  commitSha: z.string().regex(/^[a-f0-9]{40}$/i, "Invalid commit SHA."),
+  folder: folderSchema.optional(),
+});
+
+export type FixRequest = z.infer<typeof fixRequestSchema>;

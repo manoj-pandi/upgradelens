@@ -15,7 +15,7 @@ export interface TextEdit {
 //   so formatting and comments everywhere else stay exactly as they were.
 export interface RuleFix {
   matches: (call: t.CallExpression) => boolean;
-  findRisk?: (call: t.CallExpression) => string | null;
+  findRisk?: (call: t.CallExpression, code: string) => string | null;
   getEdits: (call: t.CallExpression, code: string) => TextEdit[];
 }
 
@@ -77,8 +77,22 @@ const sendStatusFix: RuleFix = {
 
 // Exactly one of the two arguments must be a number literal. If both are
 // numbers (res.send(200, 404)) we can't tell which one Express treated as the status.
+export const COMMENT_BETWEEN_ARGS_RISK = "comment between arguments — fix by hand";
+
+// Between two arguments there can only be commas, whitespace and comments
+// (parentheses belong to the argument nodes), so a "/" here means a comment.
+// The fix deletes that text, so we leave it for a human instead of losing the comment.
+const hasCommentBetweenArgs = (call: t.CallExpression, code: string): boolean => {
+  const between = code.slice(getEnd(call.arguments[0]), getStart(call.arguments[1]));
+  return between.includes("/");
+};
+
 const statusAndBodyFix = (method: string): RuleFix => {
   return {
+    findRisk: (call, code) => {
+      if (hasCommentBetweenArgs(call, code)) return COMMENT_BETWEEN_ARGS_RISK;
+      return null;
+    },
     matches: (call) => {
       if (getMethodName(call) !== method || call.arguments.length !== 2) return false;
       const first = call.arguments[0];

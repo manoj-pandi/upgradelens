@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import FileGroup from "./FileGroup";
+import FixSummaryBar from "./FixSummaryBar";
 import ReportFilters, { type KindCountsWithAll, type KindFilter, type RuleOption } from "./ReportFilters";
+import { useFixes } from "./useFixes";
 import { RULE_BY_ID, RULES } from "@/lib/ruleMeta";
 import type { Finding } from "@/lib/scanner";
 import type { FileReport } from "@/lib/scanRepo";
@@ -13,6 +15,7 @@ interface ReportViewProps {
   owner: string;
   repo: string;
   sha: string;
+  folder: string;
 }
 
 // ---------- Helpers (plain functions, so the component below stays short) ----------
@@ -88,7 +91,9 @@ const countFindings = (files: FileReport[]): number => {
 
 // ---------- The component ----------
 
-const ReportView = ({ files, byRule, owner, repo, sha }: ReportViewProps) => {
+const ReportView = ({ files, byRule, owner, repo, sha, folder }: ReportViewProps) => {
+  // One request per report view; every card reads from this result.
+  const { load: fixes, retry: retryFixes } = useFixes({ owner, repo, sha, folder });
   const [kind, setKind] = useState<KindFilter>("all");
   const [ruleId, setRuleId] = useState("all");
   const [query, setQuery] = useState("");
@@ -123,6 +128,8 @@ const ReportView = ({ files, byRule, owner, repo, sha }: ReportViewProps) => {
     <section aria-labelledby="findings-title" className="flex flex-col gap-5">
       <h2 id="findings-title" className="text-2xl font-bold tracking-tight">Findings</h2>
 
+      <FixSummaryBar load={fixes} retry={retryFixes} repo={repo} sha={sha} />
+
       <ReportFilters
         kind={kind}
         onKindChange={changeKind}
@@ -156,7 +163,7 @@ const ReportView = ({ files, byRule, owner, repo, sha }: ReportViewProps) => {
       {visibleFiles.length > 0 && (
         <div className="flex flex-col gap-8">
           {visibleFiles.map((file) => (
-            <FileGroup key={file.path} file={file} owner={owner} repo={repo} sha={sha} />
+            <FileGroup key={file.path} file={file} fixes={fixes} owner={owner} repo={repo} sha={sha} />
           ))}
         </div>
       )}

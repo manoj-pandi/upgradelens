@@ -22,19 +22,26 @@ const CopyButton = ({ text, label }: CopyButtonProps) => {
       await navigator.clipboard.writeText(text);
       setCopied(true);
     } catch {
+      // Clipboard can be blocked (e.g. no HTTPS). The text is still on screen to copy by hand.
     }
   };
 
   return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={label}
-      className="flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted hover:bg-subtle hover:text-foreground"
-    >
-      {copied ? <CheckIcon /> : <CopyIcon />}
-      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={label}
+        className="flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted hover:bg-subtle hover:text-foreground"
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+        <span aria-hidden="true">{copied ? "Copied" : "Copy"}</span>
+      </button>
+      {/* Outside the button, because the button's aria-label hides its own content from screen readers. */}
+      <span aria-live="polite" className="sr-only">
+        {copied ? "Copied" : ""}
+      </span>
+    </>
   );
 };
 

@@ -1,16 +1,18 @@
 import FindingCard from "./FindingCard";
+import { getFixState, type FixesLoad } from "./useFixes";
 import { ExternalLinkIcon, FileCodeIcon } from "../Icons";
 import { fileLink } from "@/lib/links";
 import type { FileReport } from "@/lib/scanRepo";
 
 interface FileGroupProps {
   file: FileReport;
+  fixes: FixesLoad;
   owner: string;
   repo: string;
   sha: string;
 }
 
-const FileGroup = ({ file, owner, repo, sha }: FileGroupProps) => {
+const FileGroup = ({ file, fixes, owner, repo, sha }: FileGroupProps) => {
   const count = file.findings.length;
 
   return (
@@ -38,6 +40,7 @@ const FileGroup = ({ file, owner, repo, sha }: FileGroupProps) => {
           <FindingCard
             key={`${finding.line}:${finding.column}:${finding.ruleId}`}
             finding={finding}
+            fixState={getFixState(fixes, finding)}
             owner={owner}
             repo={repo}
             sha={sha}

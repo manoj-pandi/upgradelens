@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyFixes, SKIP_REASONS } from "@/lib/fixes/applyFixes";
-import { RELATIVE_PATH_RISK } from "@/lib/fixes/rules";
+import { COMMENT_BETWEEN_ARGS_RISK, RELATIVE_PATH_RISK } from "@/lib/fixes/rules";
 import { isAutoFixable } from "@/lib/fixes/safeRules";
 import { scanFile, type Finding } from "@/lib/scanner";
 
@@ -88,7 +88,7 @@ describe("things that must NOT change", () => {
 
     expect(result.newContent).toBe(code);
     expect(result.applied).toEqual([]);
-    expect(result.skipped.map((s) => s.reason)).toEqual([SKIP_REASONS.notSafe, SKIP_REASONS.notSafe]);
+    expect(result.skipped.map((s) => s.reason)).toEqual([SKIP_REASONS.notSure, SKIP_REASONS.notSure]);
   });
 
   it("comments and strings that look like the old API", () => {
@@ -152,7 +152,7 @@ describe("things that must NOT change", () => {
     const result = scanAndFix(code);
 
     expect(result.newContent).toBe(code);
-    expect(result.skipped[0].reason).toBe(SKIP_REASONS.notSafe);
+    expect(result.skipped[0].reason).toBe(SKIP_REASONS.notSure);
   });
 
   it("a method chain where two calls start at the same spot", () => {
@@ -161,6 +161,22 @@ describe("things that must NOT change", () => {
 
     expect(result.newContent).toBe(code);
     expect(result.skipped[0].reason).toBe(SKIP_REASONS.chained);
+  });
+
+  it("a comment between the body and the status (it would be deleted)", () => {
+    const code = inRoute(`res.json(obj, /* created */ 201);\n  res.send(404 /* gone */, "Not found");\n  res.jsonp(data, // ok\n    200);`);
+    const result = scanAndFix(code);
+
+    expect(result.newContent).toBe(code);
+    expect(result.skipped.map((s) => s.reason)).toEqual([
+      COMMENT_BETWEEN_ARGS_RISK,
+      COMMENT_BETWEEN_ARGS_RISK,
+      COMMENT_BETWEEN_ARGS_RISK,
+    ]);
+  });
+
+  it("R8 keeps a comment between the arguments, because it only swaps them", () => {
+    expect(fixed(inRoute(`res.redirect("/login", /* moved */ 301);`))).toBe(inRoute(`res.redirect(301, /* moved */ "/login");`));
   });
 
   it("a parenthesized number like res.send((404))", () => {

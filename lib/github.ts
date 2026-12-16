@@ -69,6 +69,33 @@ export const fetchFile = async (owner: string, repo: string, fileSha: string): P
   return data.content;
 };
 
+// Finds a file's blob SHA in the tree of a commit. Used when the contents API can't help.
+const findBlobSha = async (owner: string, repo: string, sha: string, path: string): Promise<string | null> => {
+  const { data } = await octokit.rest.git.getTree({ owner, repo, tree_sha: sha, recursive: "true" });
+  const entry = data.tree.find((item) => item.type === "blob" && item.path === path);
+  return entry?.sha ?? null;
+};
+
+// Reads one file exactly as it was at a commit. The contents API leaves `content`
+// empty for files over 1 MB, so then we read the blob instead (the same way the scan does).
+// Throws if the file can't be read; rate-limit errors are always passed on.
+export const fetchFileAtCommit = async (owner: string, repo: string, sha: string, path: string): Promise<string> => {
+  try {
+    const { data } = await octokit.rest.repos.getContent({ owner, repo, path, ref: sha });
+    if (!Array.isArray(data) && data.type === "file" && data.content) {
+      return Buffer.from(data.content, "base64").toString("utf8");
+    }
+  } catch (error) {
+    if (isRateLimitError(error)) throw error;
+  }
+
+  const blobSha = await findBlobSha(owner, repo, sha, path);
+  if (blobSha === null) {
+    throw new Error("File not found in the commit's tree.");
+  }
+  return fetchFile(owner, repo, blobSha);
+};
+
 export const isRateLimitError = (err: unknown): boolean => {
   if (!(err instanceof RequestError)) return false;
   const remaining = err.response?.headers["x-ratelimit-remaining"];

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RequestError } from "octokit";
-import { MAX_FILES, isCodeFile, listCodeFiles, octokit, parseRepoUrl, toUserError } from "@/lib/github";
+import { MAX_FILES, fetchFileAtCommit, isCodeFile, listCodeFiles, octokit, parseRepoUrl, toUserError } from "@/lib/github";
 
 const githubError = (status: number, message = "error", headers: Record<string, string> = {}) =>
   new RequestError(message, status, {
@@ -98,5 +98,53 @@ describe("toUserError", () => {
   it("uses a general message for anything else", () => {
     expect(toUserError(githubError(500))).toBe("Couldn't read this repo from GitHub.");
     expect(toUserError(new Error("network down"))).toBe("Couldn't read this repo from GitHub.");
+  });
+});
+
+describe("fetchFileAtCommit", () => {
+  const SHA = "a".repeat(40);
+  const base64 = (text: string) => Buffer.from(text).toString("base64");
+
+  it("reads the file through the contents API at that exact commit", async () => {
+    const getContent = vi
+      .spyOn(octokit.rest.repos, "getContent")
+      .mockResolvedValue({ data: { type: "file", content: base64("app.del('/x', h);"), sha: "blob1" } } as never);
+
+    await expect(fetchFileAtCommit("o", "r", SHA, "src/app.js")).resolves.toBe("app.del('/x', h);");
+    expect(getContent).toHaveBeenCalledWith({ owner: "o", repo: "r", path: "src/app.js", ref: SHA });
+  });
+
+  it("falls back to the blob from the commit's tree when content is missing (files over 1 MB)", async () => {
+    vi.spyOn(octokit.rest.repos, "getContent").mockResolvedValue({ data: { type: "file", content: "", sha: "x" } } as never);
+    mockTree([{ path: "other.js" }, { path: "src/big.js" }]);
+    const getBlob = vi
+      .spyOn(octokit.rest.git, "getBlob")
+      .mockResolvedValue({ data: { encoding: "base64", content: base64("big file") } } as never);
+
+    await expect(fetchFileAtCommit("o", "r", SHA, "src/big.js")).resolves.toBe("big file");
+    expect(getBlob).toHaveBeenCalledWith({ owner: "o", repo: "r", file_sha: "sha1" });
+  });
+
+  it("also falls back when the contents API fails", async () => {
+    vi.spyOn(octokit.rest.repos, "getContent").mockRejectedValue(githubError(403, "too large"));
+    mockTree([{ path: "a.js" }]);
+    vi.spyOn(octokit.rest.git, "getBlob").mockResolvedValue({ data: { encoding: "base64", content: base64("A") } } as never);
+
+    await expect(fetchFileAtCommit("o", "r", SHA, "a.js")).resolves.toBe("A");
+  });
+
+  it("throws when both ways fail", async () => {
+    vi.spyOn(octokit.rest.repos, "getContent").mockRejectedValue(githubError(404));
+    mockTree([{ path: "other.js" }]);
+
+    await expect(fetchFileAtCommit("o", "r", SHA, "a.js")).rejects.toThrow();
+  });
+
+  it("passes a rate-limit error on right away, without trying the fallback", async () => {
+    vi.spyOn(octokit.rest.repos, "getContent").mockRejectedValue(githubError(403, "rate limit", { "x-ratelimit-remaining": "0" }));
+    const getTree = vi.spyOn(octokit.rest.git, "getTree");
+
+    await expect(fetchFileAtCommit("o", "r", SHA, "a.js")).rejects.toBeInstanceOf(RequestError);
+    expect(getTree).not.toHaveBeenCalled();
   });
 });

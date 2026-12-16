@@ -4,7 +4,7 @@ vi.mock("@/lib/db", () => ({ connectDB: vi.fn() }));
 
 import { ScanAttempt } from "@/lib/models/ScanAttempt";
 import { ScanError } from "@/lib/scanError";
-import { SCAN_LIMIT, checkScanLimit, getClientIp } from "@/lib/scanLimit";
+import { FIXES_LIMIT, SCAN_LIMIT, checkRateLimit, checkScanLimit, getClientIp } from "@/lib/scanLimit";
 
 const requestWith = (headers: Record<string, string>) => new Request("http://localhost/api/scan", { headers });
 
@@ -69,5 +69,43 @@ describe("checkScanLimit", () => {
     const ageMs = Date.now() - filter.createdAt.$gte.getTime();
     expect(ageMs).toBeGreaterThanOrEqual(60 * 60 * 1000 - 1000);
     expect(ageMs).toBeLessThanOrEqual(60 * 60 * 1000 + 1000);
+  });
+});
+
+describe("checkRateLimit (one limit per action)", () => {
+  it("scans also count old records saved before `action` existed", async () => {
+    const { countDocuments, create } = fakeDatabase(0);
+
+    await checkRateLimit("203.0.113.7", "scan");
+
+    const filter = countDocuments.mock.calls[0][0] as unknown as Record<string, unknown>;
+    expect(filter.$or).toEqual([{ action: "scan" }, { action: { $exists: false } }]);
+    expect(create.mock.calls[0][0]).toMatchObject({ action: "scan" });
+  });
+
+  it("fixes are counted separately, and allow 30 per hour", async () => {
+    const { countDocuments, create } = fakeDatabase(FIXES_LIMIT - 1);
+
+    await checkRateLimit("203.0.113.7", "fixes");
+
+    const filter = countDocuments.mock.calls[0][0] as unknown as Record<string, unknown>;
+    expect(filter.action).toBe("fixes");
+    expect(filter.$or).toBeUndefined();
+    expect(create.mock.calls[0][0]).toMatchObject({ action: "fixes" });
+  });
+
+  it("blocks fixes at 30 with a 429", async () => {
+    fakeDatabase(FIXES_LIMIT);
+
+    const error = await checkRateLimit("203.0.113.7", "fixes").catch((e: unknown) => e);
+    expect((error as ScanError).status).toBe(429);
+    expect((error as ScanError).message).toContain("auto-fixes");
+  });
+
+  it("pull requests allow 5 per hour", async () => {
+    fakeDatabase(5);
+
+    const error = await checkRateLimit("203.0.113.7", "pr").catch((e: unknown) => e);
+    expect((error as ScanError).status).toBe(429);
   });
 });
