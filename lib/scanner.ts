@@ -521,7 +521,7 @@ const checkQueryDelete = (path: NodePath<t.UnaryExpression>, context: ScanContex
 
 // ---------- Parsing ----------
 
-const getParserPlugins = (filename: string): ParserPlugin[] => {
+export const getParserPlugins = (filename: string): ParserPlugin[] => {
   if (filename.endsWith(".tsx")) return ["typescript", "jsx"];
   if (filename.endsWith(".ts") || filename.endsWith(".mts") || filename.endsWith(".cts")) return ["typescript"];
   return ["jsx"];
