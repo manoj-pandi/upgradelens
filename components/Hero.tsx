@@ -21,7 +21,7 @@ const Hero = () => {
 
           <p className="max-w-160 text-lg text-muted sm:text-[19px]">
             Paste a public GitHub repo. UpgradeLens reads your code the way a compiler does and lists
-            every line that breaks in Express 5, with the exact fix.
+            every line that breaks in Express 5, fixes the safe ones for you, and explains the rest.
           </p>
 
           <div className="mt-1 w-full">

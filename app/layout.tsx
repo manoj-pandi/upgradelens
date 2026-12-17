@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "UpgradeLens: see what breaks before you upgrade",
-  description: "Paste a GitHub repo and see every line that breaks when upgrading from Express 4 to Express 5, with the exact fix.",
+  description: "Find every line that breaks when you upgrade Express 4 to 5. UpgradeLens fixes the safe ones automatically and explains the rest.",
 };
 
 const RootLayout = ({ children }: LayoutProps<"/">) => {

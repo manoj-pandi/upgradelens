@@ -34,7 +34,7 @@ export const generateMetadata = async ({ params }: PageProps<"/report/[id]">): P
 
   return {
     title: `${repoName}: ${count} breaking ${changeWord} · UpgradeLens`,
-    description: `Express 4 → 5 upgrade report for ${repoName}: every line that breaks, with the fix.`,
+    description: `Every line that breaks in Express 5 for ${repoName}, with safe auto-fixes and a .patch download.`,
   };
 };
 

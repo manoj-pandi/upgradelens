@@ -16,7 +16,7 @@ const FAQS = [
   },
   {
     question: "Will it fix my code for me?",
-    answer: "It shows the exact fix for every line it flags, ready to copy. Automatic fix diffs and pull requests are coming next.",
+    answer: "Yes, for safe changes. Simple, safe fixes are made automatically: you can review each one as a diff, or download them all as one .patch file and apply it with git apply. Risky changes are never made for you. Each one explains why it breaks and suggests a fix.",
   },
   {
     question: "Why is a second scan instant?",

@@ -4,7 +4,7 @@
 
 ### See what breaks **before** you upgrade.
 
-Paste a public GitHub repo. UpgradeLens points to **every line that breaks when you upgrade from Express 4 to Express 5**, and gives you the exact fix for each one.
+Paste a public GitHub repo. UpgradeLens points to **every line that breaks when you upgrade from Express 4 to Express 5**, fixes the safe ones for you (as diffs or one .patch file), and explains the rest.
 
 It only **reads** the code and never runs it.
 
@@ -52,6 +52,7 @@ To find these by hand, you'd read the migration guide and then search the whole 
 | --- | --- |
 | 🎯 **Exact lines** | Every finding links to the exact line on GitHub, pinned to the scanned commit |
 | 🛠️ **Copy-ready fixes** | Each fix uses your own variable names (`response.redirect(request.get('Referrer') \|\| '/')`), with one-click copy |
+| 🔧 **Safe auto-fixes** | Simple, safe changes are fixed automatically. Review each one as a diff, or download all of them as one .patch for `git apply`. Risky changes are only suggested, never applied |
 | 🧠 **Reads code like a compiler** | Uses an AST, not text search, so code in comments and strings never causes false alarms |
 | 🔒 **Safe by design** | The scanned code is parsed, never run |
 | 🎚️ **Confidence levels** | **High** when the object is clearly Express's `req`/`res` (a real route handler parameter), **Medium** when it should be checked by hand |
@@ -100,6 +101,7 @@ flowchart LR
 4. **Download carefully.** One request lists every file, then files download 8 at a time. Minified files, `node_modules`, build output and files over 200 KB are skipped.
 5. **Scan.** Babel turns each file into a syntax tree, and each rule looks for a specific pattern in that tree.
 6. **Report.** Findings are grouped by file, with a summary, filters, and a link to every line.
+7. **Fixes.** `/api/fixes` re-reads only the affected files at the scanned commit, applies safe fixes as exact text edits, re-parses each file to make sure it's still valid, and caches the diffs per commit and fix-engine version.
 
 ---
 
@@ -246,7 +248,7 @@ Like any tool that reads code without running it, UpgradeLens can't follow value
 
 ## 🗺️ Roadmap
 
-- [ ] **Fix diffs:** show each fix as a before/after diff
+- [x] **Safe auto-fixes:** before/after diffs and a .patch download
 - [ ] **Pull requests:** open a PR with the fixes applied
 - [ ] **More upgrades:** other popular packages beyond Express
 - [ ] **AI-assisted rules:** draft new rules from a package's migration guide, then review them by hand
