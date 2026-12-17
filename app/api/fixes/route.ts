@@ -1,5 +1,6 @@
 import { errorResponse, handleApiError, readJson } from "@/lib/apiErrors";
 import { computeFixes } from "@/lib/fixes/computeFixes";
+import { getCachedFixes, saveCachedFixes } from "@/lib/fixes/fixCache";
 import { findReport } from "@/lib/reports";
 import { checkRateLimit, getClientIp } from "@/lib/scanLimit";
 import { fixRequestSchema } from "@/lib/validation";
@@ -21,8 +22,6 @@ export const POST = async (request: Request) => {
   const { owner, repo, commitSha, folder } = parsed.data;
 
   try {
-    await checkRateLimit(getClientIp(request), "fixes");
-
     // Only commits we scanned ourselves. The report tells us which files have findings;
     // the files themselves are always downloaded again from GitHub.
     const report = await findReport({ owner, repo, sha: commitSha.toLowerCase(), folder: folder ?? "" });
@@ -30,7 +29,16 @@ export const POST = async (request: Request) => {
       return errorResponse(404, "This commit hasn't been scanned yet. Scan the repo first.");
     }
 
+    // A cache hit costs no GitHub requests, so it doesn't count against the hourly limit.
+    const cached = await getCachedFixes(report);
+    if (cached) {
+      return Response.json(cached);
+    }
+
+    await checkRateLimit(getClientIp(request), "fixes");
+
     const computed = await computeFixes(report);
+    await saveCachedFixes(report, computed.response);
     return Response.json(computed.response);
   } catch (error) {
     return handleApiError(error, "fixes");

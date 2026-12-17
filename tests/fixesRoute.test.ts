@@ -12,6 +12,33 @@ vi.mock("@/lib/github", async (importOriginal) => ({
   fetchFileAtCommit: vi.fn(),
 }));
 
+// A tiny in-memory stand-in for the FixesCache collection, so the real cache code runs.
+const cacheStore = vi.hoisted(() => new Map<string, unknown>());
+const engine = vi.hoisted(() => ({ version: 1 }));
+vi.mock("@/lib/db", () => ({ connectDB: vi.fn() }));
+vi.mock("@/lib/fixes/version", () => ({
+  get FIX_ENGINE_VERSION() {
+    return engine.version;
+  },
+}));
+vi.mock("@/lib/models/FixesCache", () => {
+  const keyOf = (filter: Record<string, unknown>) => JSON.stringify(filter);
+  return {
+    FixesCache: {
+      init: async () => undefined,
+      findOne: (filter: Record<string, unknown>) => ({
+        lean: async () => {
+          const response = cacheStore.get(keyOf(filter));
+          return response ? { response } : null;
+        },
+      }),
+      updateOne: async (filter: Record<string, unknown>, update: { $setOnInsert: { response: unknown } }) => {
+        if (!cacheStore.has(keyOf(filter))) cacheStore.set(keyOf(filter), update.$setOnInsert.response);
+      },
+    },
+  };
+});
+
 import { POST } from "@/app/api/fixes/route";
 import { FILE_UNAVAILABLE } from "@/lib/fixes/computeFixes";
 import { REVIEW_REASONS } from "@/lib/fixes/safeRules";
@@ -50,8 +77,17 @@ const callRoute = async (body: unknown) => {
 
 const VALID = { owner: "o", repo: "r", commitSha: SHA };
 
+const fakeGitHub = () => {
+  vi.mocked(fetchFileAtCommit).mockImplementation(async (_owner, _repo, _sha, path) => {
+    if (path === "gone.js") throw new Error("not found");
+    return FILES[path];
+  });
+};
+
 afterEach(() => {
   vi.resetAllMocks();
+  cacheStore.clear();
+  engine.version = 1;
 });
 
 describe("POST /api/fixes", () => {
@@ -67,12 +103,13 @@ describe("POST /api/fixes", () => {
   });
 
   it("429: the visitor hit the hourly limit", async () => {
+    vi.mocked(findReport).mockResolvedValue(makeReport());
     vi.mocked(checkRateLimit).mockRejectedValue(new ScanError("Too many", 429));
 
     const { status, json } = await callRoute(VALID);
     expect(status).toBe(429);
     expect(json.error).toBe("Too many");
-    expect(findReport).not.toHaveBeenCalled();
+    expect(fetchFileAtCommit).not.toHaveBeenCalled();
   });
 
   it("404: the commit was never scanned", async () => {
@@ -100,10 +137,7 @@ describe("POST /api/fixes", () => {
 
   it("200: fixes, per-finding diffs, review reasons and one combined patch", async () => {
     vi.mocked(findReport).mockResolvedValue(makeReport());
-    vi.mocked(fetchFileAtCommit).mockImplementation(async (_owner, _repo, _sha, path) => {
-      if (path === "gone.js") throw new Error("not found");
-      return FILES[path];
-    });
+    fakeGitHub();
 
     const { status, json } = await callRoute(VALID);
     const data = json as FixesResponse;
@@ -135,5 +169,63 @@ describe("POST /api/fixes", () => {
     expect(data.patch).not.toContain("gone.js");
     // The browser never receives whole file contents.
     expect(JSON.stringify(data)).not.toContain("oldContent");
+  });
+});
+
+describe("POST /api/fixes cache", () => {
+  const allFilesAvailable = () => {
+    vi.mocked(fetchFileAtCommit).mockImplementation(async (_owner, _repo, _sha, path) => FILES[path]);
+  };
+
+  it("the second call for the same report doesn't call GitHub or count against the limit", async () => {
+    vi.mocked(findReport).mockResolvedValue(makeReport());
+    allFilesAvailable();
+
+    const first = await callRoute(VALID);
+    const callsAfterFirst = vi.mocked(fetchFileAtCommit).mock.calls.length;
+    const second = await callRoute(VALID);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.json).toEqual(first.json);
+    expect(callsAfterFirst).toBeGreaterThan(0);
+    expect(fetchFileAtCommit).toHaveBeenCalledTimes(callsAfterFirst);
+    expect(checkRateLimit).toHaveBeenCalledTimes(1);
+  });
+
+  it("a new FIX_ENGINE_VERSION computes the fixes again", async () => {
+    vi.mocked(findReport).mockResolvedValue(makeReport());
+    allFilesAvailable();
+
+    await callRoute(VALID);
+    const callsAfterFirst = vi.mocked(fetchFileAtCommit).mock.calls.length;
+    engine.version = 2;
+    await callRoute(VALID);
+
+    expect(fetchFileAtCommit).toHaveBeenCalledTimes(callsAfterFirst * 2);
+    expect(checkRateLimit).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't cache a result where a file couldn't be downloaded", async () => {
+    vi.mocked(findReport).mockResolvedValue(makeReport());
+    fakeGitHub(); // gone.js fails
+
+    await callRoute(VALID);
+    await callRoute(VALID);
+
+    expect(cacheStore.size).toBe(0);
+    expect(checkRateLimit).toHaveBeenCalledTimes(2);
+  });
+
+  it("caches only the browser response, never file contents", async () => {
+    vi.mocked(findReport).mockResolvedValue(makeReport());
+    allFilesAvailable();
+
+    await callRoute(VALID);
+
+    const saved = JSON.stringify([...cacheStore.values()]);
+    expect(cacheStore.size).toBe(1);
+    expect(saved).not.toContain("oldContent");
+    expect(saved).not.toContain("newContent");
   });
 });
