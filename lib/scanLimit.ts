@@ -6,6 +6,7 @@ import { ScanError } from "./scanError";
 export const SCAN_LIMIT = 5;
 export const FIXES_LIMIT = 30;
 export const PR_LIMIT = 5;
+export const INSTALLED_CHECK_LIMIT = 60;
 export const SCAN_WINDOW_MS = 60 * 60 * 1000;
 
 // How many times per hour one visitor may do each action, and what we tell them when they hit it.
@@ -21,6 +22,10 @@ const LIMITS: Record<LimitedAction, { max: number; message: string }> = {
   pr: {
     max: PR_LIMIT,
     message: `You've tried to open ${PR_LIMIT} pull requests in the last hour. Please try again later.`,
+  },
+  installed: {
+    max: INSTALLED_CHECK_LIMIT,
+    message: `You've checked GitHub App access ${INSTALLED_CHECK_LIMIT} times in the last hour. Please try again later.`,
   },
 };
 

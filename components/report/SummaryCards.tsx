@@ -20,22 +20,26 @@ const KindBreakdown = ({ removed, behavior }: { removed: number; behavior: numbe
       <div
         role="img"
         aria-label={`${removed} app crashes (${removedPercent}%) and ${behavior} silent bugs (${behaviorPercent}%)`}
-        className="h-3 overflow-hidden rounded-full bg-subtle"
+        className="h-3"
       >
+        {/* Each segment has its own rounded ends; the 2px gap shows the card behind it. */}
         <div className="flex h-full origin-left gap-0.5 motion-safe:animate-grow motion-safe:[animation-delay:300ms]">
-          <div className="h-full bg-removed" style={{ width: `${removedPercent}%` }} />
-          <div className="h-full bg-behavior" style={{ width: `${behaviorPercent}%` }} />
+          {removed > 0 && <div className="h-full rounded-full bg-removed-fill" style={{ width: `${removedPercent}%` }} />}
+          {behavior > 0 && <div className="h-full rounded-full bg-behavior-fill" style={{ width: `${behaviorPercent}%` }} />}
         </div>
       </div>
 
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted" aria-hidden="true">
+      <ul className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" aria-hidden="true">
         <li className="flex items-center gap-2">
-          <span className="size-2.5 rounded-full bg-removed" />
-          App crashes {removedPercent}%
+          <span className="size-2.5 rounded-full bg-removed-fill" />
+          App crashes <span className="font-semibold">{removed}</span>
+          <span className="text-xs text-muted">{removedPercent}%</span>
         </li>
+        <li className="text-muted">·</li>
         <li className="flex items-center gap-2">
-          <span className="size-2.5 rounded-full bg-behavior" />
-          Silent bugs {behaviorPercent}%
+          <span className="size-2.5 rounded-full bg-behavior-fill" />
+          Silent bugs <span className="font-semibold">{behavior}</span>
+          <span className="text-xs text-muted">{behaviorPercent}%</span>
         </li>
       </ul>
     </div>
@@ -45,8 +49,8 @@ const KindBreakdown = ({ removed, behavior }: { removed: number; behavior: numbe
 const SummaryCards = ({ summary }: { summary: ScanSummary }) => {
   const cards: Card[] = [
     { label: "Breaking changes", value: summary.totalFindings, hint: "Lines to look at before upgrading", accentClass: "bg-foreground" },
-    { label: "App crashes", value: summary.byKind.removed, hint: "Removed APIs that throw errors", accentClass: "bg-removed", valueClass: "text-removed" },
-    { label: "Silent bugs", value: summary.byKind.behavior, hint: "Code that runs, but behaves differently", accentClass: "bg-behavior", valueClass: "text-behavior" },
+    { label: "App crashes", value: summary.byKind.removed, hint: "Removed APIs that throw errors", accentClass: "bg-removed-fill", valueClass: "text-removed" },
+    { label: "Silent bugs", value: summary.byKind.behavior, hint: "Code that runs, but behaves differently", accentClass: "bg-behavior-fill", valueClass: "text-behavior" },
     { label: "Files affected", value: summary.filesWithFindings, hint: `Out of ${summary.filesScanned} files scanned`, accentClass: "bg-link" },
   ];
 

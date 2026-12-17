@@ -17,15 +17,28 @@
   --primary: #18181b;
   --primary-hover: #27272a;
   --primary-foreground: #ffffff;
+  /* One colour family per meaning, used everywhere:
+     removed = "App crash" (orange), behavior = "Silent bug" (blue),
+     old-code = your code / removed diff lines (red), added = fixes (green),
+     review = "Needs your review" (neutral).
+     *-fill is for graphics (bars, dots, accents): 3:1 contrast is enough there. */
   --removed: #9a3412;
   --removed-bg: #fff7ed;
   --removed-line: #fed7aa;
+  --removed-fill: #ea580c;
   --behavior: #1e40af;
   --behavior-bg: #eff6ff;
   --behavior-line: #bfdbfe;
+  --behavior-fill: #2563eb;
+  --old-code: #991b1b;
+  --old-code-bg: #fef2f2;
+  --old-code-line: #fecaca;
   --added: #166534;
   --added-bg: #f0fdf4;
   --added-line: #bbf7d0;
+  --review: #3f3f46;
+  --review-bg: #f4f4f5;
+  --review-line: #e4e4e7;
 }
 
 .dark {
@@ -43,15 +56,24 @@
   --primary: #fafafa;
   --primary-hover: #e4e4e7;
   --primary-foreground: #18181b;
+  /* Soft tints in dark mode: 10% colour fills and 30% borders instead of solid fills. */
   --removed: #fdba74;
-  --removed-bg: #431407;
-  --removed-line: #7c2d12;
+  --removed-bg: rgb(249 115 22 / 0.1);
+  --removed-line: rgb(251 146 60 / 0.3);
+  --removed-fill: #fb923c;
   --behavior: #93c5fd;
-  --behavior-bg: #172554;
-  --behavior-line: #1e3a8a;
+  --behavior-bg: rgb(59 130 246 / 0.1);
+  --behavior-line: rgb(96 165 250 / 0.3);
+  --behavior-fill: #60a5fa;
+  --old-code: #fca5a5;
+  --old-code-bg: rgb(239 68 68 / 0.1);
+  --old-code-line: rgb(248 113 113 / 0.3);
   --added: #86efac;
-  --added-bg: #052e16;
-  --added-line: #14532d;
+  --added-bg: rgb(34 197 94 / 0.1);
+  --added-line: rgb(74 222 128 / 0.3);
+  --review: #d4d4d8;
+  --review-bg: #27272a;
+  --review-line: #3f3f46;
 }
 
 @theme inline {
@@ -71,12 +93,20 @@
   --color-removed: var(--removed);
   --color-removed-bg: var(--removed-bg);
   --color-removed-line: var(--removed-line);
+  --color-removed-fill: var(--removed-fill);
   --color-behavior: var(--behavior);
   --color-behavior-bg: var(--behavior-bg);
   --color-behavior-line: var(--behavior-line);
+  --color-behavior-fill: var(--behavior-fill);
+  --color-old-code: var(--old-code);
+  --color-old-code-bg: var(--old-code-bg);
+  --color-old-code-line: var(--old-code-line);
   --color-added: var(--added);
   --color-added-bg: var(--added-bg);
   --color-added-line: var(--added-line);
+  --color-review: var(--review);
+  --color-review-bg: var(--review-bg);
+  --color-review-line: var(--review-line);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -136,6 +166,27 @@
 }
 
 @layer components {
+  /* Thin, quiet horizontal scrollbars for code boxes. Firefox uses the first two
+     properties; Chrome, Edge and Safari use the ::-webkit-scrollbar rules. */
+  .thin-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  .thin-scrollbar::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+  .thin-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .thin-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 9999px;
+  }
+  .thin-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+  }
+
   .dot-grid {
     background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
     background-size: 22px 22px;

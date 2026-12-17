@@ -4,7 +4,7 @@ const KEEP_FOR_SECONDS = 60 * 60;
 
 // What the visitor did. Each action has its own hourly limit.
 // Records saved before this field existed have no `action` and count as "scan".
-export type LimitedAction = "scan" | "fixes" | "pr";
+export type LimitedAction = "scan" | "fixes" | "pr" | "installed";
 
 export interface ScanAttemptDoc {
   ipHash: string;
@@ -14,7 +14,7 @@ export interface ScanAttemptDoc {
 
 const scanAttemptSchema = new Schema<ScanAttemptDoc>({
   ipHash: { type: String, required: true },
-  action: { type: String, enum: ["scan", "fixes", "pr"], default: "scan" },
+  action: { type: String, enum: ["scan", "fixes", "pr", "installed"], default: "scan" },
   createdAt: { type: Date, default: Date.now, expires: KEEP_FOR_SECONDS },
 });
 

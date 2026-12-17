@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RequestError } from "octokit";
+
+vi.mock("@/lib/scanLimit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/scanLimit")>()),
+  checkRateLimit: vi.fn(),
+}));
+
 import { GET as installedGET } from "@/app/api/github/installed/route";
+import { ScanError } from "@/lib/scanError";
+import { checkRateLimit } from "@/lib/scanLimit";
 import { GET as setupGET } from "@/app/api/github/setup/route";
 import {
   getGitHubApp,
@@ -153,6 +161,25 @@ describe("GET /api/github/installed", () => {
     const { json } = await callInstalled("owner=o&repo=r");
     expect(json.installed).toBe(false);
     expect(json.installUrl).toContain("state=%2F");
+  });
+
+  it("counts each check against the visitor's 'installed' limit", async () => {
+    setAppEnv();
+    mockInstallation().mockResolvedValue({ data: { id: 7 } } as never);
+
+    await callInstalled("owner=o&repo=r");
+    expect(checkRateLimit).toHaveBeenCalledWith("unknown", "installed");
+  });
+
+  it("429 and no GitHub call when the visitor hit the hourly limit", async () => {
+    setAppEnv();
+    vi.mocked(checkRateLimit).mockRejectedValueOnce(new ScanError("Too many checks", 429));
+    const call = mockInstallation();
+
+    const { status, json } = await callInstalled("owner=o&repo=r");
+    expect(status).toBe(429);
+    expect(json.error).toBe("Too many checks");
+    expect(call).not.toHaveBeenCalled();
   });
 
   it("429 when GitHub's rate limit is hit", async () => {

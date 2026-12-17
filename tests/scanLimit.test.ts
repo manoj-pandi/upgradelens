@@ -4,7 +4,7 @@ vi.mock("@/lib/db", () => ({ connectDB: vi.fn() }));
 
 import { ScanAttempt } from "@/lib/models/ScanAttempt";
 import { ScanError } from "@/lib/scanError";
-import { FIXES_LIMIT, SCAN_LIMIT, checkRateLimit, checkScanLimit, getClientIp } from "@/lib/scanLimit";
+import { FIXES_LIMIT, INSTALLED_CHECK_LIMIT, SCAN_LIMIT, checkRateLimit, checkScanLimit, getClientIp } from "@/lib/scanLimit";
 
 const requestWith = (headers: Record<string, string>) => new Request("http://localhost/api/scan", { headers });
 
@@ -106,6 +106,19 @@ describe("checkRateLimit (one limit per action)", () => {
     fakeDatabase(5);
 
     const error = await checkRateLimit("203.0.113.7", "pr").catch((e: unknown) => e);
+    expect((error as ScanError).status).toBe(429);
+  });
+});
+
+describe("installed-check limit", () => {
+  it("allows 60 checks per hour", async () => {
+    fakeDatabase(INSTALLED_CHECK_LIMIT - 1);
+    await expect(checkRateLimit("203.0.113.7", "installed")).resolves.toBeUndefined();
+  });
+
+  it("blocks the 61st check with a 429", async () => {
+    fakeDatabase(INSTALLED_CHECK_LIMIT);
+    const error = await checkRateLimit("203.0.113.7", "installed").catch((e: unknown) => e);
     expect((error as ScanError).status).toBe(429);
   });
 });

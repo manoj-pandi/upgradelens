@@ -27,9 +27,11 @@ interface CodeBlockProps {
   copyLabel?: string;
 }
 
+// Light mode: a soft tinted label strip. Dark mode: no fill at all, just a thin
+// coloured border and coloured label text on the dark code body.
 const TONE_STYLES: Record<CodeTone, { box: string; header: string; sign: string }> = {
-  removed: { box: "border-removed-line", header: "border-removed-line bg-removed-bg text-removed", sign: "−" },
-  added: { box: "border-added-line", header: "border-added-line bg-added-bg text-added", sign: "+" },
+  removed: { box: "border-old-code-line", header: "border-old-code-line bg-old-code-bg text-old-code dark:bg-transparent", sign: "−" },
+  added: { box: "border-added-line", header: "border-added-line bg-added-bg text-added dark:bg-transparent", sign: "+" },
 };
 
 const CodeBlock = ({ label, code, tone, copyLabel }: CodeBlockProps) => {
@@ -44,7 +46,7 @@ const CodeBlock = ({ label, code, tone, copyLabel }: CodeBlockProps) => {
         </span>
         {copyLabel && <CopyButton text={code} label={copyLabel} />}
       </div>
-      <pre className="overflow-x-auto bg-background p-3 font-mono text-sm">
+      <pre className="thin-scrollbar overflow-x-auto bg-background p-3 font-mono text-sm">
         <code>{code}</code>
       </pre>
     </div>
@@ -61,7 +63,7 @@ const FixBadge = ({ fixState }: { fixState: FindingFixState }) => {
   }
   if (fixState.status === "review") {
     return (
-      <span className="rounded-full border border-line bg-subtle px-2.5 py-0.5 text-[13px] font-semibold text-muted">
+      <span className="rounded-full border border-review-line bg-review-bg px-2.5 py-0.5 text-[13px] font-semibold text-review">
         Needs your review
       </span>
     );
@@ -76,7 +78,7 @@ const FindingCard = ({ finding, fixState, owner, repo, sha }: FindingCardProps) 
 
   // An auto-fixed finding shows the real fixed code; otherwise the scanner's suggestion.
   let fixCode = finding.fix;
-  let fixLabel = "Fix";
+  let fixLabel = "Suggested fix";
   if (fixState.status === "fixed") {
     fixCode = fixState.fix.fixedCode;
     fixLabel = "Auto-fix";

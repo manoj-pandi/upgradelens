@@ -43,7 +43,7 @@ const parseDiff = (diff: string): DiffLine[] => {
 
 const ROW_STYLES: Record<DiffLineKind, string> = {
   added: "bg-added-bg",
-  removed: "bg-removed-bg",
+  removed: "bg-old-code-bg",
   context: "",
   hunk: "bg-subtle text-muted",
   note: "text-muted",
@@ -59,7 +59,7 @@ const SIGNS: Record<DiffLineKind, string> = {
 
 const SIGN_STYLES: Record<DiffLineKind, string> = {
   added: "text-added",
-  removed: "text-removed",
+  removed: "text-old-code",
   context: "",
   hunk: "",
   note: "",
@@ -89,7 +89,7 @@ const DiffView = ({ diff, id, label }: DiffViewProps) => {
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="overflow-x-auto rounded-[10px] border border-line bg-background font-mono text-sm"
+      className="thin-scrollbar overflow-x-auto rounded-[10px] border border-line bg-background font-mono text-sm"
     >
       <div className="min-w-max py-1">
         {rows.map((row, index) => (

@@ -17,7 +17,7 @@ const LINES: Line[] = [
 
 const LINE_STYLES: Record<Sign, string> = {
   " ": "",
-  "-": "bg-removed-bg text-removed",
+  "-": "bg-old-code-bg text-old-code",
   "+": "bg-added-bg text-added",
 };
 

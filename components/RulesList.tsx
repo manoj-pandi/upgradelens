@@ -172,7 +172,7 @@ const RulesList = () => {
             <h3 className="font-mono text-xl font-medium tracking-tight">{selected.code}</h3>
 
             <div className="overflow-hidden rounded-xl border border-line font-mono text-sm">
-              <div className="flex gap-2.5 bg-removed-bg px-3.5 py-3 text-removed">
+              <div className="flex gap-2.5 bg-old-code-bg px-3.5 py-3 text-old-code">
                 <span aria-hidden="true">−</span>
                 <span className="sr-only">Before:</span>
                 <span className="min-w-0 wrap-anywhere">{selected.before}</span>

@@ -88,7 +88,7 @@ const FixSummaryBar = ({ load, retry, repo, sha }: FixSummaryBarProps) => {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
         <span>Then, in your repo:</span>
         <span className="flex min-w-0 items-center overflow-hidden rounded-md border border-line bg-background">
-          <code className="overflow-x-auto px-3 py-2 font-mono whitespace-nowrap text-foreground">{command}</code>
+          <code className="thin-scrollbar overflow-x-auto px-3 py-2 font-mono whitespace-nowrap text-foreground">{command}</code>
           <CopyButton text={command} label="Copy the git apply command" />
         </span>
       </div>

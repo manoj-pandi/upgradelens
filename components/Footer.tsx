@@ -7,9 +7,9 @@ const Footer = () => {
   return (
     <footer className="border-t border-line bg-surface">
       <Container className="flex flex-wrap justify-between gap-3 py-7 text-sm text-muted">
-        <span>Coming next: fix diffs, pull requests, and more packages.</span>
+        <span>Coming next: pull requests and more packages.</span>
         <span>
-          Inspired by Y Combinator&apos;s{" "}
+          Built in response to Y Combinator&apos;s{" "}
           <a href="https://www.ycombinator.com/rfs" className={linkStyle}>
             Self-Maintaining APIs
           </a>{" "}
