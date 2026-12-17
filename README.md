@@ -6,7 +6,7 @@
 
 Paste a public GitHub repo. UpgradeLens points to **every line that breaks when you upgrade from Express 4 to Express 5**, fixes the safe ones for you (as diffs or one .patch file), and explains the rest.
 
-It only **reads** the code and never runs it.
+Scanning needs no permission and never runs your code. Opening a pull request with the fixes is optional and goes through the UpgradeLens GitHub App. It only fixes safe rules, never pushes to your default branch, and you always review and merge it yourself.
 
 [**🚀 Live demo**](https://upgradelens.vercel.app/) &nbsp;·&nbsp; [How it works](#-how-it-works) &nbsp;·&nbsp; [What it detects](#-what-it-detects) &nbsp;·&nbsp; [Run it locally](#-run-it-locally)
 
@@ -16,7 +16,7 @@ It only **reads** the code and never runs it.
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-99_passing-brightgreen?logo=vitest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-230_passing-brightgreen?logo=vitest&logoColor=white)
 
 </div>
 
@@ -54,6 +54,7 @@ To find these by hand, you'd read the migration guide and then search the whole 
 | 🛠️ **Copy-ready fixes** | Each fix uses your own variable names (`response.redirect(request.get('Referrer') \|\| '/')`), with one-click copy |
 | 🔧 **Safe auto-fixes** | Simple, safe changes are fixed automatically. Review each one as a diff, or download all of them as one .patch for `git apply`. Risky changes are only suggested, never applied |
 | 🧠 **Reads code like a compiler** | Uses an AST, not text search, so code in comments and strings never causes false alarms |
+| 🔀 **Pull request with fixes** | One click opens a PR with the safe fixes on a new `upgradelens/express-5-<sha>` branch, with every remaining finding listed for review. Needs the GitHub App on the repo |
 | 🔒 **Safe by design** | The scanned code is parsed, never run |
 | 🎚️ **Confidence levels** | **High** when the object is clearly Express's `req`/`res` (a real route handler parameter), **Medium** when it should be checked by hand |
 | ⚡ **Instant repeat visits** | Reports are cached by commit, so the same commit is never scanned twice |
@@ -102,6 +103,7 @@ flowchart LR
 5. **Scan.** Babel turns each file into a syntax tree, and each rule looks for a specific pattern in that tree.
 6. **Report.** Findings are grouped by file, with a summary, filters, and a link to every line.
 7. **Fixes.** `/api/fixes` re-reads only the affected files at the scanned commit, applies safe fixes as exact text edits, re-parses each file to make sure it's still valid, and caches the diffs per commit and fix-engine version.
+8. **Pull request (optional).** `/api/fix/pr` checks with GitHub that the app is installed, recomputes the fixes on the server, creates a branch at the scanned commit, commits only to that new branch (and only if it still points at the scanned commit), then opens a PR into the default branch.
 
 ---
 
@@ -158,6 +160,9 @@ All rules are written by hand from the [official Express 5 migration guide](http
 app/
   page.tsx                 Home page
   api/scan/route.ts        POST /api/scan: validate → cache → limit → scan → save
+  api/fixes/route.ts       POST /api/fixes: safe auto-fixes for a scanned commit
+  api/fix/pr/route.ts      POST /api/fix/pr: open a PR with the safe fixes
+  api/github/              GitHub App: install check and the post-install redirect
   report/[id]/             Report page (server component, cached) + loading / error / not-found
 components/                UI: Header, Hero, ScanForm, ThemeToggle...
   report/                  SummaryCards, ReportFilters, ReportView, FileGroup, FindingCard...
@@ -167,6 +172,10 @@ lib/
   scanRepo.ts              Glue: download files 8 at a time and scan each one
   mapLimit.ts              Run async jobs with a maximum number running at once
   reports.ts               Find / save / read reports
+  fixes/                   Fix engine: text edits, diffs, .patch, PR title and body
+  githubApp.ts             The GitHub App (installation check, install link)
+  openFixPr.ts             Branch → commit → pull request, with friendly errors
+  commitFiles.ts           One commit via GraphQL createCommitOnBranch (shared helper)
   scanLimit.ts             Per-visitor limit on new scans
   validation.ts            Shared zod schemas
   models/                  Mongoose models: Report, ScanAttempt
@@ -183,18 +192,24 @@ examples/express4-shop/    A small Express 4 app used by the "Try an example" bu
 - **Validates everything.** The same zod schema runs in the browser and on the server, and the folder input rejects `..` and leading `/`.
 - **Rate limiting:**
   - Each visitor can start **5 new scans per hour**. Saved reports always open freely.
+  - Each visitor can try to open **5 pull requests per hour**.
   - Counts are stored in MongoDB, so they work across serverless instances.
   - The records delete themselves after an hour (a TTL index).
   - IPs are stored only as **one-way hashes**.
+- **Pull requests only through the GitHub App, with the smallest permissions.** The app asks for **Contents** and **Pull requests** (plus GitHub's required read-only Metadata). It only commits to its own new branch, never to the default branch, and only safe fixes. The owner always reviews and merges.
+- **Nothing from the browser is trusted.** The server re-reads every file from GitHub at the scanned commit, asks GitHub whether the app is installed, and never uses an installation id sent by the browser. Private repos are refused.
+- **Never overwrites work.** One PR per commit: an existing PR (open, closed or merged) is shown again instead of a new one. If the branch already exists without a PR, nothing is changed. The commit only happens if the new branch still points at the scanned commit.
 - **Fails fast and clearly.** When GitHub's rate limit is hit, the user gets a clear message right away instead of waiting. Error details are logged on the server and never shown to users.
 - **Partial failures don't break a scan.** A file that can't be downloaded or parsed is listed as "skipped" instead of failing the whole scan.
+
+> **Security note:** once the app is installed on a repo, any visitor can request one PR per commit for that repo. The PR only contains safe fixes on its own branch, and the owner always reviews and merges it. Signing in with GitHub to check that the visitor has write access is a planned improvement.
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-npm test          # 99 unit tests: rules, GitHub, scan pipeline, API route, rate limit, validation
+npm test          # 230 unit tests: rules, fix engine, PR flow, GitHub, API routes, rate limits, validation
 npm run test:db   # integration tests against a real MongoDB (reads .env)
 ```
 
@@ -208,7 +223,7 @@ Every rule also has a "matches" test and a "doesn't match" test.
 
 ## 🚀 Run it locally
 
-**Requirements:** Node.js 20+, a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster, and a [GitHub token](https://github.com/settings/personal-access-tokens) (fine-grained, *public repositories, read-only*, no extra permissions).
+**Requirements:** Node.js 20+, a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster, and a [GitHub token](https://github.com/settings/personal-access-tokens) (fine-grained, *public repositories, read-only*, no extra permissions). This token only reads public code. Pull requests are opened by the GitHub App instead (optional, see below).
 
 ```bash
 git clone https://github.com/manoj-pandi/upgradelens.git
@@ -227,6 +242,16 @@ MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/upgradelens
 npm run dev       # http://localhost:3000
 ```
 
+**Optional: "Open PR with fixes".** Create your own GitHub App with **Contents: read and write** and **Pull requests: read and write**, set its Setup URL to `http://localhost:3000/api/github/setup`, and add its values (see [`.env.example`](.env.example)):
+
+```bash
+GH_APP_ID=123456
+GH_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----\n"
+GH_APP_SLUG=your-app-name
+```
+
+Without these, everything else works and the PR button is simply hidden.
+
 Other commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 
 ---
@@ -240,6 +265,7 @@ Other commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 | Max files per scan | 400 |
 | Max file size | 200 KB |
 | New scans per visitor | 5 per hour |
+| Pull requests per visitor | 5 per hour, one per commit |
 | Repos | Public only |
 
 Like any tool that reads code without running it, UpgradeLens can't follow values that are only known at runtime. For example, `res.send(code)` where `code` is a variable isn't flagged. Always run your tests after upgrading.
@@ -249,7 +275,8 @@ Like any tool that reads code without running it, UpgradeLens can't follow value
 ## 🗺️ Roadmap
 
 - [x] **Safe auto-fixes:** before/after diffs and a .patch download
-- [ ] **Pull requests:** open a PR with the fixes applied
+- [x] **Pull requests:** open a PR with the safe fixes applied
+- [ ] **GitHub sign-in:** check that the visitor has write access before opening a PR
 - [ ] **More upgrades:** other popular packages beyond Express
 - [ ] **AI-assisted rules:** draft new rules from a package's migration guide, then review them by hand
 

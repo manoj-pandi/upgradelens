@@ -92,6 +92,7 @@ const ReportPage = async ({ params }: PageProps<"/report/[id]">) => {
             repo={report.repo}
             sha={report.sha}
             folder={report.folder}
+            reportId={report.id}
           />
         )}
       </Container>

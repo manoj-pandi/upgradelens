@@ -16,7 +16,11 @@ const FAQS = [
   },
   {
     question: "Will it fix my code for me?",
-    answer: "Yes, for safe changes. Simple, safe fixes are made automatically: you can review each one as a diff, or download them all as one .patch file and apply it with git apply. Risky changes are never made for you. Each one explains why it breaks and suggests a fix.",
+    answer: "Yes, for safe changes. Simple, safe fixes are made automatically: you can review each one as a diff, download them all as one .patch file and apply it with git apply, or open a pull request with them in one click. Risky changes are never made for you. Each one explains why it breaks and suggests a fix.",
+  },
+  {
+    question: "Does it write to my repo?",
+    answer: "Only if you ask for a pull request, and only after the repo owner or an admin allows the UpgradeLens GitHub App on that repo. The app only has the Contents and Pull requests permissions, and UpgradeLens only uses them to put the safe fixes on a new branch and open a pull request. It never pushes to your default branch, and you always review and merge the PR yourself. Scanning never needs any permission.",
   },
   {
     question: "Why is a second scan instant?",

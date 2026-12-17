@@ -1,3 +1,4 @@
+import { toWholePercents } from "@/lib/percentages";
 import type { ScanSummary } from "@/lib/scanRepo";
 
 interface Card {
@@ -9,9 +10,8 @@ interface Card {
 }
 
 const KindBreakdown = ({ removed, behavior }: { removed: number; behavior: number }) => {
-  const total = removed + behavior;
-  const removedPercent = Math.round((removed / total) * 100);
-  const behaviorPercent = 100 - removedPercent;
+  // Whole numbers that always add up to 100%.
+  const [removedPercent, behaviorPercent] = toWholePercents([removed, behavior]);
 
   return (
     <div className="flex flex-col gap-2.5 rounded-[14px] border border-line bg-surface p-5">

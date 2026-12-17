@@ -16,6 +16,7 @@ interface ReportViewProps {
   repo: string;
   sha: string;
   folder: string;
+  reportId: string;
 }
 
 // ---------- Helpers (plain functions, so the component below stays short) ----------
@@ -91,7 +92,7 @@ const countFindings = (files: FileReport[]): number => {
 
 // ---------- The component ----------
 
-const ReportView = ({ files, byRule, owner, repo, sha, folder }: ReportViewProps) => {
+const ReportView = ({ files, byRule, owner, repo, sha, folder, reportId }: ReportViewProps) => {
   // One request per report view; every card reads from this result.
   const { load: fixes, retry: retryFixes } = useFixes({ owner, repo, sha, folder });
   const [kind, setKind] = useState<KindFilter>("all");
@@ -128,7 +129,15 @@ const ReportView = ({ files, byRule, owner, repo, sha, folder }: ReportViewProps
     <section aria-labelledby="findings-title" className="flex flex-col gap-5">
       <h2 id="findings-title" className="text-2xl font-bold tracking-tight">Findings</h2>
 
-      <FixSummaryBar load={fixes} retry={retryFixes} repo={repo} sha={sha} />
+      <FixSummaryBar
+        load={fixes}
+        retry={retryFixes}
+        owner={owner}
+        repo={repo}
+        sha={sha}
+        folder={folder}
+        reportId={reportId}
+      />
 
       <ReportFilters
         kind={kind}

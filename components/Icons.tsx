@@ -13,6 +13,7 @@ import {
   LuFolder,
   LuGitBranch,
   LuGitCommitHorizontal,
+  LuGitPullRequest,
   LuGithub,
   LuInfo,
   LuLoaderCircle,
@@ -83,3 +84,5 @@ export const LogoIcon = ({ size = 26, ...props }: SVGProps<SVGSVGElement> & { si
 );
 
 export const DownloadIcon = (props: IconBaseProps) => <LuDownload {...base} {...props} />;
+
+export const PullRequestIcon = (props: IconBaseProps) => <LuGitPullRequest {...base} {...props} />;

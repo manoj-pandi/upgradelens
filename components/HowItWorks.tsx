@@ -19,7 +19,7 @@ const STEPS = [
   },
   {
     title: "Get a fix list you can share",
-    text: "Each finding shows the file, the line, the old code and why it breaks. Safe ones get an automatic fix you can review as a diff or download as a .patch.",
+    text: "Each finding shows the file, the line, the old code and why it breaks. Safe ones get an automatic fix you can review as a diff, download as a .patch, or open as a pull request.",
   },
 ];
 
