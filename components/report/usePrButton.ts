@@ -51,7 +51,7 @@ export const usePrButton = ({ owner, repo, sha, folder, reportId }: PrTarget) =>
     const installReturn = installReturnRef.current;
 
     const check = async () => {
-      const params = new URLSearchParams({ owner, repo, reportId });
+      const params = new URLSearchParams({ owner, repo, reportId, sha });
       const response = await fetch(`/api/github/installed?${params}`, { signal: controller.signal });
       return stateFromInstalledCheck({ status: response.status, body: await readBody(response) }, installReturn);
     };
@@ -73,7 +73,7 @@ export const usePrButton = ({ owner, repo, sha, folder, reportId }: PrTarget) =>
 
     run();
     return () => controller.abort();
-  }, [owner, repo, reportId, checkCount]);
+  }, [owner, repo, reportId, sha, checkCount]);
 
   const openPr = async () => {
     setState({ status: "opening" });

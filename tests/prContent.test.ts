@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPrContent, buildPrTitle } from "@/lib/fixes/prContent";
+import { REVIEW_REASONS } from "@/lib/fixes/safeRules";
 import { getFindingKey, type FixesResponse } from "@/lib/fixes/types";
 import type { SavedReport } from "@/lib/reports";
 import type { Finding } from "@/lib/scanner";
@@ -40,6 +41,30 @@ describe("buildPrContent", () => {
     const item = finding(1, "app.del(`a```b`, h);");
     const { body } = buildPrContent(makeInput([item], () => "app.delete(`a```b`, h);"));
     expect(body).toContain("  ````diff");
+  });
+
+  it("shows the generic review reason once, and only specific reasons per line", () => {
+    const fixed = finding(1, 'app.del("/x", h);');
+    const generic = { ...finding(2, 'req.param("id")'), ruleId: "R3" };
+    const notSure = { ...finding(3, "res.send(404)"), ruleId: "R5", confidence: "medium" as const };
+    const relative = { ...finding(4, 'res.sendfile("a.html")'), ruleId: "R10" };
+    const input = makeInput([fixed], () => 'app.delete("/x", h);');
+    input.report.files[0].findings.push(generic, notSure, relative);
+    input.fixes.files[0].skipped = [
+      { key: getFindingKey(generic), reason: REVIEW_REASONS.ruleNeverAutoFixed },
+      { key: getFindingKey(notSure), reason: REVIEW_REASONS.notSure },
+      { key: getFindingKey(relative), reason: "relative path — fix by hand" },
+    ];
+
+    const { body } = buildPrContent(input);
+    const reviewSection = body.split("## ⚠️")[1];
+    // Said once, under the heading.
+    expect(reviewSection).toContain("Most use rules that are never fixed automatically");
+    expect(body).not.toContain(REVIEW_REASONS.ruleNeverAutoFixed);
+    // The generic line has no reason; the specific ones keep theirs.
+    expect(reviewSection).toMatch(/app\.js:2`\]\([^)]+\) · \*\*R3\*\* `req\.param\(name\)`$/m);
+    expect(reviewSection).toContain(`· ${REVIEW_REASONS.notSure}`);
+    expect(reviewSection).toContain("· relative path — fix by hand");
   });
 
   it("stays under GitHub's 65,536 character limit and says how many were left out", () => {

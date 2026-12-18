@@ -20,6 +20,14 @@ describe("stateFromInstalledCheck", () => {
     expect(stateFromInstalledCheck({ status: 200, body: { installed: true, installUrl: INSTALL_URL } }, null)).toEqual({ status: "ready" });
   });
 
+  it("installed and a PR already exists → Done with that PR straight away", () => {
+    const existingPr = { number: 1, url: "https://github.com/o/r/pull/1", state: "open" };
+    expect(stateFromInstalledCheck({ status: 200, body: { installed: true, installUrl: INSTALL_URL, existingPr } }, null)).toEqual({
+      status: "exists",
+      ...existingPr,
+    });
+  });
+
   it("not installed → Allow button with the install link", () => {
     expect(stateFromInstalledCheck({ status: 200, body: { installed: false, installUrl: INSTALL_URL } }, null)).toEqual({
       status: "notInstalled",

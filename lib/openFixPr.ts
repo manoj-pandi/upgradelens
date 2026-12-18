@@ -82,7 +82,7 @@ const isNotFound = (error: unknown): boolean => {
 };
 
 // Looks for an earlier PR from our branch, in any state (open, closed or merged).
-const findExistingPr = async (octokit: Octokit, owner: string, repo: string, branch: string) => {
+export const findExistingPr = async (octokit: Octokit, owner: string, repo: string, branch: string) => {
   const { data } = await octokit.rest.pulls.list({ owner, repo, head: `${owner}:${branch}`, state: "all", per_page: 1 });
   if (data.length === 0) return null;
 

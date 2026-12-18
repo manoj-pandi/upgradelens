@@ -25,6 +25,7 @@ import { POST } from "@/app/api/fix/pr/route";
 import { buildPrTitle } from "@/lib/fixes/prContent";
 import { fetchFileAtCommit } from "@/lib/github";
 import { getInstallationId, getInstallationOctokit, isGitHubAppConfigured } from "@/lib/githubApp";
+import { REVIEW_REASONS } from "@/lib/fixes/safeRules";
 import { MESSAGES } from "@/lib/openFixPr";
 import { findReport, type SavedReport } from "@/lib/reports";
 import { ScanError } from "@/lib/scanError";
@@ -324,7 +325,10 @@ describe("POST /api/fix/pr: success", () => {
     expect(body).toContain('  + app.delete("/x", h);');
 
     expect(body).toContain("## ⚠️ Needs your review");
-    expect(body).toMatch(/app\.js:3`\]\([^)]+\) · \*\*R3\*\* `req\.param\(name\)` · /);
+    // The generic "never auto-fixed" reason is said once under the heading, not on every line.
+    expect(body).toMatch(/app\.js:3`\]\([^)]+\) · \*\*R3\*\* `req\.param\(name\)`$/m);
+    expect(body).toContain("Most use rules that are never fixed automatically, because the right fix depends on your code.");
+    expect(body).not.toContain(REVIEW_REASONS.ruleNeverAutoFixed);
     expect(body).toMatch(/bin\/cli\.js:1`\]\([^)]+\) · \*\*R1\*\* .* · This file is executable/);
 
     expect(body).toContain(`Based on commit ${SHA}`);

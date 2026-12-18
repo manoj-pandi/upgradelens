@@ -3,6 +3,7 @@ import type { SavedReport } from "../reports";
 import { RULE_BY_ID } from "../ruleMeta";
 import type { Finding } from "../scanner";
 import { SITE_URL } from "../site";
+import { REVIEW_REASONS } from "./safeRules";
 import { getFindingKey, type FixesResponse } from "./types";
 
 // The title and Markdown body of the "Open PR with fixes" pull request.
@@ -66,6 +67,14 @@ const ruleLabel = (ruleId: string): string => {
   return `**${ruleId}** \`${rule.code}\``;
 };
 
+// The generic "this rule is never auto-fixed" reason is said once under the heading,
+// so each line only shows a reason when it says something specific.
+const reviewItem = (report: SavedReport, finding: Finding, reason: string): string => {
+  const item = `- ${where(report, finding)} · ${ruleLabel(finding.ruleId)}`;
+  if (reason === REVIEW_REASONS.ruleNeverAutoFixed) return item;
+  return `${item} · ${reason}`;
+};
+
 // Adds items until the text would pass `limit` characters, then says how many were left out.
 const addItems = (lines: string[], items: string[], limit: number): void => {
   let length = lines.join("\n").length;
@@ -100,13 +109,13 @@ export const buildPrContent = ({ report, fixes, committedPaths, leftOutFiles }: 
       } else {
         // A safe fix in a file we didn't commit: the owner has to apply it by hand.
         const reason = reasonByLeftOutPath.get(file.path) ?? "Not included in this pull request.";
-        reviewItems.push(`- ${where(report, finding)} · ${ruleLabel(finding.ruleId)} · ${reason}`);
+        reviewItems.push(reviewItem(report, finding, reason));
       }
     }
     for (const skipped of file.skipped) {
       const finding = findingByKey.get(skipped.key);
       if (!finding) continue;
-      reviewItems.push(`- ${where(report, finding)} · ${ruleLabel(finding.ruleId)} · ${skipped.reason}`);
+      reviewItems.push(reviewItem(report, finding, skipped.reason));
     }
   }
 
@@ -128,7 +137,12 @@ export const buildPrContent = ({ report, fixes, committedPaths, leftOutFiles }: 
   if (reviewItems.length === 0) {
     lines.push("Nothing else was found. Still run your tests after upgrading.");
   } else {
-    lines.push("These lines also break in Express 5, but weren't changed automatically:", "");
+    lines.push(
+      "These lines also break in Express 5, but weren't changed automatically. " +
+        "Most use rules that are never fixed automatically, because the right fix depends on your code. " +
+        "When there's another reason, it's shown next to the line.",
+      "",
+    );
     addItems(lines, reviewItems, MAX_BODY_LENGTH);
   }
 

@@ -182,6 +182,60 @@ describe("GET /api/github/installed", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  describe("existing PR for the commit (sha given)", () => {
+    const SHA = "0123456789abcdef0123456789abcdef01234567";
+    const fakeOctokit = (list: ReturnType<typeof vi.fn>) => ({ rest: { pulls: { list } } });
+
+    it("returns the PR we already opened, using the installation token", async () => {
+      setAppEnv();
+      mockInstallation().mockResolvedValue({ data: { id: 7 } } as never);
+      const list = vi.fn().mockResolvedValue({
+        data: [{ number: 1, html_url: "https://github.com/o/r/pull/1", state: "closed", merged_at: "2026-12-01T00:00:00Z" }],
+      });
+      const getOctokit = vi.spyOn(getGitHubApp(), "getInstallationOctokit").mockResolvedValue(fakeOctokit(list) as never);
+
+      const { status, json } = await callInstalled(`owner=o&repo=r&reportId=${REPORT_ID}&sha=${SHA}`);
+      expect(status).toBe(200);
+      expect(json.existingPr).toEqual({ number: 1, url: "https://github.com/o/r/pull/1", state: "merged" });
+      expect(getOctokit).toHaveBeenCalledWith(7); // the id GitHub gave us
+      expect(list).toHaveBeenCalledWith(expect.objectContaining({ head: "o:upgradelens/express-5-0123456", state: "all" }));
+      // Only the cheap "installed" limit counts, never the 5-per-hour PR limit.
+      expect(checkRateLimit).toHaveBeenCalledTimes(1);
+      expect(checkRateLimit).toHaveBeenCalledWith("unknown", "installed");
+    });
+
+    it("no existingPr when there is none", async () => {
+      setAppEnv();
+      mockInstallation().mockResolvedValue({ data: { id: 7 } } as never);
+      vi.spyOn(getGitHubApp(), "getInstallationOctokit").mockResolvedValue(fakeOctokit(vi.fn().mockResolvedValue({ data: [] })) as never);
+
+      const { json } = await callInstalled(`owner=o&repo=r&sha=${SHA}`);
+      expect(json.installed).toBe(true);
+      expect(json.existingPr).toBeUndefined();
+    });
+
+    it("still answers installed: true if the PR lookup fails", async () => {
+      setAppEnv();
+      mockInstallation().mockResolvedValue({ data: { id: 7 } } as never);
+      vi.spyOn(getGitHubApp(), "getInstallationOctokit").mockResolvedValue(fakeOctokit(vi.fn().mockRejectedValue(githubError(500))) as never);
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      const { status, json } = await callInstalled(`owner=o&repo=r&sha=${SHA}`);
+      expect(status).toBe(200);
+      expect(json).toEqual({ installed: true, installUrl: expect.any(String) });
+    });
+
+    it("doesn't look for a PR when the app isn't installed", async () => {
+      setAppEnv();
+      mockInstallation().mockRejectedValue(githubError(404));
+      const getOctokit = vi.spyOn(getGitHubApp(), "getInstallationOctokit");
+
+      const { json } = await callInstalled(`owner=o&repo=r&sha=${SHA}`);
+      expect(json.installed).toBe(false);
+      expect(getOctokit).not.toHaveBeenCalled();
+    });
+  });
+
   it("429 when GitHub's rate limit is hit", async () => {
     setAppEnv();
     mockInstallation().mockRejectedValue(githubError(403, { "x-ratelimit-remaining": "0" }));

@@ -49,8 +49,18 @@ export const stateFromInstalledCheck = (answer: ServerAnswer, installReturn: Ins
     return { status: "error", message: readText(answer.body, "error") ?? CHECK_FAILED, retry: "check" };
   }
 
-  const body = answer.body as { installed?: boolean; installUrl?: string } | null;
-  if (body?.installed === true) return { status: "ready" };
+  const body = answer.body as {
+    installed?: boolean;
+    installUrl?: string;
+    existingPr?: { number: number; url: string; state: PrStateName };
+  } | null;
+  if (body?.installed === true) {
+    // We already opened a PR for this commit: show it straight away.
+    if (body.existingPr) {
+      return { status: "exists", number: body.existingPr.number, url: body.existingPr.url, state: body.existingPr.state };
+    }
+    return { status: "ready" };
+  }
 
   const installUrl = body?.installUrl ?? "";
   // The visitor asked an admin to approve the app; until then it isn't installed.

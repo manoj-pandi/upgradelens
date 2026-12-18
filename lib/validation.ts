@@ -51,10 +51,12 @@ export const fixRequestSchema = z.object({
 
 export type FixRequest = z.infer<typeof fixRequestSchema>;
 
-// GET /api/github/installed?owner=&repo=&reportId=
+// GET /api/github/installed?owner=&repo=&reportId=&sha=
 // reportId is optional: it only decides which report page GitHub sends the visitor back to.
+// sha is optional: with it, we also look for a PR we already opened for that commit.
 export const installedQuerySchema = z.object({
   owner: fixRequestSchema.shape.owner,
   repo: fixRequestSchema.shape.repo,
   reportId: z.string().regex(/^[a-f0-9]{24}$/i, "Invalid report id.").optional(),
+  sha: fixRequestSchema.shape.commitSha.optional(),
 });
