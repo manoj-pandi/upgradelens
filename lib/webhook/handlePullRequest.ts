@@ -8,8 +8,9 @@ import { scanRepo } from "../scanRepo";
 import { buildErrorComment, buildPrivateRepoComment, buildUpgradeComment, upsertComment } from "./comment";
 import { isExpressUpgrade, readExpressRange } from "./detectUpgrade";
 import { getBotLogin, isFromFork, type PullRequestEvent } from "./payload";
-import { pushFixes } from "./pushFixes";
+import { pushFixes, type PushResult } from "./pushFixes";
 import { hasNewerRun } from "./records";
+import { readRepoConfig, type RepoConfig } from "./repoConfig";
 
 // Runs AFTER the webhook already answered GitHub (Next.js after()), so it may take
 // longer than GitHub's 10-second limit. It keeps ONE comment up to date and, for
@@ -100,8 +101,13 @@ export const handlePullRequest = async (event: PullRequestEvent): Promise<PrOutc
     const report = await getOrCreateReport(owner, repo, event.pull_request.head.ref, headSha);
     const computed = await getComputedFixes(report);
 
-    // Forks: comment only, we never push to someone else's repo.
-    const push = computed && !fromFork ? await pushFixes(octokit, event, report, computed) : null;
+    // Forks: comment only, we never push to someone else's repo, so their settings aren't read.
+    let config: RepoConfig | null = null;
+    let push: PushResult | null = null;
+    if (computed && !fromFork) {
+      config = await readRepoConfig(octokit, owner, repo, headSha);
+      push = await pushFixes(octokit, event, report, computed, config);
+    }
 
     // The branch moved on. If a newer commit already has its own run, that run owns
     // the comment, so we leave it alone instead of writing older news over it.
@@ -113,6 +119,7 @@ export const handlePullRequest = async (event: PullRequestEvent): Promise<PrOutc
       report: report,
       fixes: computed ? computed.response : null,
       push: push,
+      configNote: config ? config.note : null,
       baseRange: baseRange as string,
       headRange: headRange as string,
       fromFork: fromFork,

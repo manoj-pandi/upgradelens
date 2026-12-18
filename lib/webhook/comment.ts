@@ -4,6 +4,7 @@ import type { FixesResponse } from "../fixes/types";
 import type { SavedReport } from "../reports";
 import { SITE_URL } from "../site";
 import type { PushResult } from "./pushFixes";
+import { CONFIG_PATH } from "./repoConfig";
 
 // The ONE comment UpgradeLens keeps on a pull request. It is found again by this
 // hidden marker AND by our bot being the author, so we never edit someone else's comment.
@@ -33,6 +34,7 @@ export interface UpgradeCommentInput {
   report: SavedReport;
   fixes: FixesResponse | null; // null when the fixes couldn't be worked out
   push: PushResult | null; // null when nothing was tried (fork, no safe fixes…)
+  configNote: string | null; // a problem with .github/upgradelens.yml, if any
   baseRange: string;
   headRange: string;
   fromFork: boolean;
@@ -44,6 +46,13 @@ const commitLink = (report: SavedReport, sha: string): string => {
 
 // What happened to the safe fixes, plus (after a push) the lines the owner must still check.
 const pushSection = (report: SavedReport, fixes: FixesResponse, push: PushResult): string[] => {
+  if (push.status === "off") {
+    let what = "fixes";
+    if (push.safeFixCount > 0) what = `its ${plural(push.safeFixCount, "safe fix")}`;
+    return [
+      `ℹ️ Auto-fixes are turned off for this repo (\`autofix: false\` in \`${CONFIG_PATH}\`), so UpgradeLens only comments and didn't push ${what}. To turn them on, set \`autofix: true\` or delete that line.`,
+    ];
+  }
   if (push.status === "moved") {
     return [
       `⏸️ This branch got a new commit while UpgradeLens was working, so it didn't push its ${plural(push.safeFixCount, "safe fix")}. The newer commit is checked on its own.`,
@@ -72,7 +81,15 @@ const pushSection = (report: SavedReport, fixes: FixesResponse, push: PushResult
   return lines;
 };
 
-export const buildUpgradeComment = ({ report, fixes, push, baseRange, headRange, fromFork }: UpgradeCommentInput): string => {
+export const buildUpgradeComment = ({
+  report,
+  fixes,
+  push,
+  configNote,
+  baseRange,
+  headRange,
+  fromFork,
+}: UpgradeCommentInput): string => {
   const { summary } = report;
   const reportUrl = `${SITE_URL}/report/${report.id}`;
   const lines = [
@@ -104,6 +121,10 @@ export const buildUpgradeComment = ({ report, fixes, push, baseRange, headRange,
 
   if (fixes && push) {
     lines.push("", ...pushSection(report, fixes, push));
+  }
+
+  if (configNote) {
+    lines.push("", `⚠️ ${configNote}`);
   }
 
   if (fromFork) {

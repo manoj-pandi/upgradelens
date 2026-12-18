@@ -8,6 +8,7 @@ import type { SavedReport } from "../reports";
 import { SITE_URL } from "../site";
 import type { PullRequestEvent } from "./payload";
 import { markOurCommit } from "./records";
+import type { RepoConfig } from "./repoConfig";
 
 // B2: pushes the safe fixes as ONE commit onto the pull request's own branch.
 // Only called for pull requests from the same repo (never forks) in public repos.
@@ -20,6 +21,8 @@ export type PushResult =
       committedPaths: Set<string>;
       leftOutFiles: LeftOutFile[];
     }
+  // The owner turned auto-fixes off in .github/upgradelens.yml.
+  | { status: "off"; safeFixCount: number }
   // The branch got a new commit while we were working, so we pushed nothing.
   | { status: "moved"; safeFixCount: number }
   // We chose not to push, or GitHub refused. `reason` is a full sentence for the comment.
@@ -43,14 +46,21 @@ const pushFailureReason = (error: unknown): string => {
   return PUSH_REASONS.github;
 };
 
-// Returns null when there is nothing to push (no safe fixes).
+// Returns null when there is nothing to push (no safe fixes), or nothing to say about it.
 export const pushFixes = async (
   octokit: Octokit,
   event: PullRequestEvent,
   report: SavedReport,
   computed: ComputedFixes,
+  config: RepoConfig,
 ): Promise<PushResult | null> => {
   const safeFixCount = computed.response.summary.autoFixable;
+  if (!config.autofix) {
+    // With a note, the settings file couldn't be read: the note already explains it.
+    // Without one, the owner turned auto-fixes off on purpose.
+    if (config.note) return null;
+    return { status: "off", safeFixCount };
+  }
   if (safeFixCount === 0) return null;
 
   const owner = event.repository.owner.login;

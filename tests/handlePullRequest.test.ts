@@ -24,6 +24,7 @@ import { handlePullRequest } from "@/lib/webhook/handlePullRequest";
 import type { PullRequestEvent } from "@/lib/webhook/payload";
 import { PUSH_REASONS } from "@/lib/webhook/pushFixes";
 import { hasNewerRun, markOurCommit } from "@/lib/webhook/records";
+import { CONFIG_NOTES, CONFIG_PATH } from "@/lib/webhook/repoConfig";
 import type { Finding } from "@/lib/scanner";
 
 const HEAD = "a".repeat(40);
@@ -60,11 +61,20 @@ const packageFile = (express: string) => ({
   data: { type: "file", content: Buffer.from(JSON.stringify({ dependencies: { express } })).toString("base64") },
 });
 
+// The text of .github/upgradelens.yml, or null when the repo has no such file.
+let settingsFile: string | null = null;
+
 // The installation's Octokit. package.json is "^4.18.2" at the base and "^5.1.0" at the head.
 const makeOctokit = (comments: { id: number; body: string; user: { login: string } }[] = []) => ({
   rest: {
     repos: {
-      getContent: vi.fn(async ({ ref }: { ref: string }) => packageFile(ref === BASE ? "^4.18.2" : "^5.1.0")),
+      getContent: vi.fn(async ({ ref, path }: { ref: string; path: string }) => {
+        if (path === CONFIG_PATH) {
+          if (settingsFile === null) throw notFound();
+          return { data: { type: "file", size: settingsFile.length, content: Buffer.from(settingsFile).toString("base64") } };
+        }
+        return packageFile(ref === BASE ? "^4.18.2" : "^5.1.0");
+      }),
     },
     git: {
       getRef: vi.fn().mockResolvedValue({ data: { object: { sha: HEAD } } }),
@@ -83,6 +93,7 @@ const makeOctokit = (comments: { id: number; body: string; user: { login: string
 let gh = makeOctokit();
 
 beforeEach(() => {
+  settingsFile = null;
   vi.stubEnv("GH_APP_SLUG", "upgradelens-test");
   gh = makeOctokit();
   vi.mocked(getInstallationOctokit).mockImplementation(async () => gh as never);
@@ -384,5 +395,63 @@ describe("pushing the safe fixes to the PR branch (B2)", () => {
     vi.mocked(markOurCommit).mockRejectedValue(new Error("db down"));
     expect(await handlePullRequest(makeEvent())).toBe("pushed");
     expect(postedBody()).toContain("✅ Pushed 1 commit");
+  });
+
+  describe("settings in .github/upgradelens.yml (B3)", () => {
+    it("is read at the PR's head commit", async () => {
+      await handlePullRequest(makeEvent());
+      expect(gh.rest.repos.getContent).toHaveBeenCalledWith({ owner: "o", repo: "r", path: CONFIG_PATH, ref: HEAD });
+    });
+
+    it("autofix: false → comment only, and it says how to turn auto-fixes on", async () => {
+      settingsFile = "autofix: false\n";
+      expect(await handlePullRequest(makeEvent())).toBe("commented");
+      expect(gh.rest.git.getTree).not.toHaveBeenCalled();
+      expect(gh.graphql).not.toHaveBeenCalled();
+      expect(markOurCommit).not.toHaveBeenCalled();
+      const body = postedBody();
+      expect(body).toContain("Auto-fixes are turned off for this repo (`autofix: false` in `.github/upgradelens.yml`)");
+      expect(body).toContain("didn't push its 2 safe fixes. To turn them on, set `autofix: true` or delete that line.");
+      expect(body).not.toContain("Pushed");
+    });
+
+    it("autofix: true → pushes as usual", async () => {
+      settingsFile = "autofix: true\n";
+      expect(await handlePullRequest(makeEvent())).toBe("pushed");
+    });
+
+    it("an invalid file → the defaults (push) plus a short note", async () => {
+      settingsFile = "autofx: false\n"; // a typo
+      expect(await handlePullRequest(makeEvent())).toBe("pushed");
+      const body = postedBody();
+      expect(body).toContain("✅ Pushed 1 commit");
+      expect(body).toContain(`⚠️ ${CONFIG_NOTES.invalid}`);
+    });
+
+    it("GitHub can't read the file → no push, to be safe, with a note", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const read = gh.rest.repos.getContent.getMockImplementation();
+      gh.rest.repos.getContent.mockImplementation(async (args: { ref: string; path: string }) => {
+        if (args.path === CONFIG_PATH) throw new Error("Server Error");
+        return read!(args);
+      });
+      expect(await handlePullRequest(makeEvent())).toBe("commented");
+      expect(gh.graphql).not.toHaveBeenCalled();
+      const body = postedBody();
+      expect(body).toContain(CONFIG_NOTES.unreadable);
+      expect(body).not.toContain("turned off");
+    });
+
+    it("forks: the settings file isn't read (nothing is pushed anyway)", async () => {
+      const event = makeEvent({
+        pull_request: {
+          head: { sha: HEAD, ref: "patch-1", repo: { full_name: "someone/r" } },
+          base: { sha: BASE, ref: "main", repo: { full_name: "o/r" } },
+        },
+      });
+      await handlePullRequest(event);
+      const paths = gh.rest.repos.getContent.mock.calls.map((call) => call[0].path);
+      expect(paths).not.toContain(CONFIG_PATH);
+    });
   });
 });

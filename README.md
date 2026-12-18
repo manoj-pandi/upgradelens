@@ -8,6 +8,8 @@ Paste a public GitHub repo. UpgradeLens points to **every line that breaks when 
 
 Scanning needs no permission and never runs your code. Opening a pull request with the fixes is optional and goes through the UpgradeLens GitHub App. It only fixes safe rules, never pushes to your default branch, and you always review and merge it yourself.
 
+Once the app is installed, it also checks pull requests on its own: a PR that upgrades Express to version 5 gets one comment with the results and, when it comes from a branch in the same repo, one commit with the safe fixes. Add `autofix: false` to `.github/upgradelens.yml` to get the comment only.
+
 [**🚀 Live demo**](https://upgradelens.vercel.app/) &nbsp;·&nbsp; [How it works](#-how-it-works) &nbsp;·&nbsp; [What it detects](#-what-it-detects) &nbsp;·&nbsp; [Run it locally](#-run-it-locally)
 
 ![Version](https://img.shields.io/badge/version-0.1.0-blue)
@@ -16,7 +18,7 @@ Scanning needs no permission and never runs your code. Opening a pull request wi
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-230_passing-brightgreen?logo=vitest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-320_passing-brightgreen?logo=vitest&logoColor=white)
 
 </div>
 
@@ -55,6 +57,7 @@ To find these by hand, you'd read the migration guide and then search the whole 
 | 🔧 **Safe auto-fixes** | Simple, safe changes are fixed automatically. Review each one as a diff, or download all of them as one .patch for `git apply`. Risky changes are only suggested, never applied |
 | 🧠 **Reads code like a compiler** | Uses an AST, not text search, so code in comments and strings never causes false alarms |
 | 🔀 **Pull request with fixes** | One click opens a PR with the safe fixes on a new `upgradelens/express-5-<sha>` branch, with every remaining finding listed for review. Needs the GitHub App on the repo |
+| 🤖 **Checks upgrade PRs on its own** | When a pull request upgrades Express to version 5, the GitHub App comments with the results and pushes one commit with the safe fixes to that PR's branch. Can be turned off per repo |
 | 🔒 **Safe by design** | The scanned code is parsed, never run |
 | 🎚️ **Confidence levels** | **High** when the object is clearly Express's `req`/`res` (a real route handler parameter), **Medium** when it should be checked by hand |
 | ⚡ **Instant repeat visits** | Reports are cached by commit, so the same commit is never scanned twice |
@@ -71,7 +74,7 @@ To find these by hand, you'd read the migration guide and then search the whole 
 - **A full-stack production flow.** Covers input validation, an external API, a database, caching and error handling from start to finish, not just the UI.
 - **Working within API limits.** Fetches with a concurrency limit, fails fast on GitHub's rate limit, and protects the shared token with a per-visitor scan limit.
 - **Data correctness.** Uses commit-pinned reports, a unique index, and handles two scans of the same commit at the same moment (the duplicate-key race).
-- **Testing.** 99 tests with fakes for GitHub and the database, plus fixture files that pin exact scanner output.
+- **Testing.** 320 tests with fakes for GitHub and the database, plus fixture files that pin exact scanner output.
 - **Security habits.** Secrets stay on the server, every input is validated, the scanned code never runs, and IPs are stored only as hashes.
 - **Polished UX.** Theme support with no flash on load, accessible forms and filters, loading/error/not-found states, and a responsive layout.
 
@@ -104,6 +107,36 @@ flowchart LR
 6. **Report.** Findings are grouped by file, with a summary, filters, and a link to every line.
 7. **Fixes.** `/api/fixes` re-reads only the affected files at the scanned commit, applies safe fixes as exact text edits, re-parses each file to make sure it's still valid, and caches the diffs per commit and fix-engine version.
 8. **Pull request (optional).** `/api/fix/pr` checks with GitHub that the app is installed, recomputes the fixes on the server, creates a branch at the scanned commit, commits only to that new branch (and only if it still points at the scanned commit), then opens a PR into the default branch.
+9. **Pull request webhook (optional).** `/api/github/webhook` checks GitHub's signature, makes sure each event and each commit is handled only once, answers GitHub right away and does the work in the background: see the next section.
+
+---
+
+## 🤖 Automatic checks on pull requests
+
+This part only runs on repos where the UpgradeLens GitHub App is installed.
+
+**What starts it.** A pull request is opened, reopened or gets a new commit, **and** the `package.json` in the repo's root folder changes Express from a version below 5 to version 5 or newer. Version ranges like `^4.21.2` and `~5.1.0` are understood. Ranges that can't be read (`*`, `latest`, git URLs) don't count as an upgrade. A `package.json` in a subfolder (for example in a monorepo) is not checked.
+
+**What it does:**
+1. It scans the PR's newest commit, the same way as the website does.
+2. It leaves **one comment** on the PR with the version change, the counts and a link to the full report. Each new commit updates that same comment instead of adding another one.
+3. If the PR comes from a branch **in the same public repo**, it pushes **one commit** with the safe fixes to that PR's branch. The comment then says "✅ Pushed 1 commit with N fixes" and lists everything that still needs your review.
+
+**What it never does:**
+- It never pushes to the default branch, and only ever pushes safe fixes.
+- It never overwrites anyone's work. The commit only goes in if the branch still points at the commit that was scanned. If you pushed in the meantime, nothing is pushed and the comment says so.
+- Pull requests from **forks** only get a comment. Pull requests in **private repos** only get a short comment saying they were skipped.
+- It never reacts to its own commit, so it can't loop.
+
+**Turning auto-fixes off.** Add this file to your repo as `.github/upgradelens.yml`:
+
+```yaml
+autofix: false
+```
+
+UpgradeLens then only comments, and the comment explains how to turn fixes back on (`autofix: true`, or delete the line). The file is read at the PR's newest commit. Without the file, auto-fixes are on. If the file isn't valid (for example a typo like `autofx`), the default is used and the comment says so. If GitHub can't read the file, nothing is pushed that time, to be safe.
+
+**Dependabot pull requests.** GitHub's docs say that by default [Dependabot stops rebasing a pull request once extra commits have been pushed to it](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/managing-pull-requests-for-dependency-updates). So after UpgradeLens pushes its fixes to a Dependabot PR, Dependabot no longer rebases that PR by itself. You can update the branch yourself instead. Commenting `@dependabot recreate` [recreates the PR, "overwriting any edits that have been made to the pull request"](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands). That new commit is then checked again like any other. If you'd rather leave Dependabot's PRs alone, use `autofix: false`.
 
 ---
 
@@ -162,7 +195,7 @@ app/
   api/scan/route.ts        POST /api/scan: validate → cache → limit → scan → save
   api/fixes/route.ts       POST /api/fixes: safe auto-fixes for a scanned commit
   api/fix/pr/route.ts      POST /api/fix/pr: open a PR with the safe fixes
-  api/github/              GitHub App: install check and the post-install redirect
+  api/github/              GitHub App: install check, post-install redirect, pull request webhook
   report/[id]/             Report page (server component, cached) + loading / error / not-found
 components/                UI: Header, Hero, ScanForm, ThemeToggle...
   report/                  SummaryCards, ReportFilters, ReportView, FileGroup, FindingCard...
@@ -176,9 +209,10 @@ lib/
   githubApp.ts             The GitHub App (installation check, install link)
   openFixPr.ts             Branch → commit → pull request, with friendly errors
   commitFiles.ts           One commit via GraphQL createCommitOnBranch (shared helper)
+  webhook/                 Pull request webhook: payload, upgrade check, settings file, comment, push
   scanLimit.ts             Per-visitor limit on new scans
   validation.ts            Shared zod schemas
-  models/                  Mongoose models: Report, ScanAttempt
+  models/                  Mongoose models: Report, ScanAttempt, WebhookDelivery, WebhookRun
 tests/                     Vitest tests + fixtures
 examples/express4-shop/    A small Express 4 app used by the "Try an example" button
 ```
@@ -199,6 +233,12 @@ examples/express4-shop/    A small Express 4 app used by the "Try an example" bu
 - **Pull requests only through the GitHub App, with the smallest permissions.** The app asks for **Contents** and **Pull requests** (plus GitHub's required read-only Metadata). It only commits to its own new branch, never to the default branch, and only safe fixes. The owner always reviews and merges.
 - **Nothing from the browser is trusted.** The server re-reads every file from GitHub at the scanned commit, asks GitHub whether the app is installed, and never uses an installation id sent by the browser. Private repos are refused.
 - **Never overwrites work.** One PR per commit: an existing PR (open, closed or merged) is shown again instead of a new one. If the branch already exists without a PR, nothing is changed. The commit only happens if the new branch still points at the scanned commit.
+- **Webhook safety:**
+  - Every webhook's `X-Hub-Signature-256` is checked against `GH_WEBHOOK_SECRET` before anything else. A wrong signature gets a 401 and nothing happens.
+  - Each delivery and each PR commit is saved in MongoDB **before** any work starts, with a unique index, so a redelivery or a duplicate event never runs twice.
+  - Events from its own bot and commits it pushed itself are ignored, so it can't loop.
+  - At most **20 runs per installation per hour**.
+  - Logs only contain short messages: never tokens or file contents.
 - **Fails fast and clearly.** When GitHub's rate limit is hit, the user gets a clear message right away instead of waiting. Error details are logged on the server and never shown to users.
 - **Partial failures don't break a scan.** A file that can't be downloaded or parsed is listed as "skipped" instead of failing the whole scan.
 
@@ -209,7 +249,7 @@ examples/express4-shop/    A small Express 4 app used by the "Try an example" bu
 ## 🧪 Testing
 
 ```bash
-npm test          # 230 unit tests: rules, fix engine, PR flow, GitHub, API routes, rate limits, validation
+npm test          # 320 unit tests: rules, fix engine, PR flow, webhook, GitHub, API routes, rate limits, validation
 npm run test:db   # integration tests against a real MongoDB (reads .env)
 ```
 
@@ -252,6 +292,22 @@ GH_APP_SLUG=your-app-name
 
 Without these, everything else works and the PR button is simply hidden.
 
+**Optional: the pull request webhook.** In your GitHub App's settings:
+1. Under **Webhook**, tick **Active** and set a **Webhook secret**. Generate one with:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+2. Add the same value to `.env`:
+   ```bash
+   GH_WEBHOOK_SECRET=your-random-secret
+   ```
+3. Under **Permissions & events**, subscribe to the **Pull request** event.
+4. GitHub can't reach `localhost`, so forward webhooks with [smee.io](https://smee.io) (free). Open https://smee.io/new, use that channel URL as the app's **Webhook URL**, and run:
+   ```bash
+   npx smee-client --url https://smee.io/<your-channel> --target http://localhost:3000/api/github/webhook
+   ```
+5. Open a PR in a test repo that changes `express` from `^4` to `^5` in the root `package.json`. To send an event again, use **Advanced → Recent Deliveries → Redeliver** in the app's settings (a redelivery of the same event is ignored on purpose).
+
+In production, the webhook URL is `https://<your-domain>/api/github/webhook`.
+
 Other commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 
 ---
@@ -266,6 +322,7 @@ Other commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 | Max file size | 200 KB |
 | New scans per visitor | 5 per hour |
 | Pull requests per visitor | 5 per hour, one per commit |
+| Automatic PR checks | 20 per installation per hour, root `package.json` only |
 | Repos | Public only |
 
 Like any tool that reads code without running it, UpgradeLens can't follow values that are only known at runtime. For example, `res.send(code)` where `code` is a variable isn't flagged. Always run your tests after upgrading.
@@ -276,6 +333,7 @@ Like any tool that reads code without running it, UpgradeLens can't follow value
 
 - [x] **Safe auto-fixes:** before/after diffs and a .patch download
 - [x] **Pull requests:** open a PR with the safe fixes applied
+- [x] **Automatic PR checks:** comment on PRs that upgrade Express and push the safe fixes (with an opt-out)
 - [ ] **GitHub sign-in:** check that the visitor has write access before opening a PR
 - [ ] **More upgrades:** other popular packages beyond Express
 - [ ] **AI-assisted rules:** draft new rules from a package's migration guide, then review them by hand

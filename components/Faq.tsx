@@ -20,7 +20,11 @@ const FAQS = [
   },
   {
     question: "Does it write to my repo?",
-    answer: "Only if you ask for a pull request, and only after the repo owner or an admin allows the UpgradeLens GitHub App on that repo. The app only has the Contents and Pull requests permissions, and UpgradeLens only uses them to put the safe fixes on a new branch and open a pull request. It never pushes to your default branch, and you always review and merge the PR yourself. Scanning never needs any permission.",
+    answer: "Only after the repo owner or an admin allows the UpgradeLens GitHub App on that repo. Scanning never needs any permission. The app only has the Contents and Pull requests permissions. It uses them in two ways: to open a pull request with the safe fixes on a new branch when you ask for one, and to push one commit with the safe fixes onto a pull request that upgrades Express. It never pushes to your default branch or to forks, and you always review and merge yourself. Add autofix: false to .github/upgradelens.yml and it will only comment.",
+  },
+  {
+    question: "Does it run automatically?",
+    answer: "Only on repos where the GitHub App is installed. When a pull request changes the root package.json from Express 4 to Express 5, UpgradeLens scans that commit and leaves one comment with the results, which it updates for each new commit. If the pull request comes from a branch in the same public repo, it also pushes one commit with the safe fixes onto that branch. Pull requests from forks and in private repos only get a comment.",
   },
   {
     question: "Why is a second scan instant?",

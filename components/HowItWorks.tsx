@@ -145,6 +145,10 @@ const HowItWorks = () => {
 
           <HowItWorksDemo step={step} progress={progress} />
         </div>
+
+        <p className="text-[15px] leading-relaxed text-muted">
+          Installed the GitHub App? Pull requests that upgrade Express are checked automatically.
+        </p>
       </Container>
     </section>
   );
