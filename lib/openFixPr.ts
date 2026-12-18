@@ -107,7 +107,8 @@ const branchExists = async (octokit: Octokit, owner: string, repo: string, branc
 };
 
 // Only normal files (mode 100644) go into the commit. Everything else is left out, with a reason.
-const pickFilesToCommit = (computed: ComputedFixes, modes: Map<string, string>) => {
+// Also used by the webhook when it pushes fixes to a pull request's branch.
+export const pickFilesToCommit =(computed: ComputedFixes, modes: Map<string, string>) => {
   const files: FileToCommit[] = [];
   const leftOutFiles: LeftOutFile[] = [];
   for (const change of computed.changedFiles) {

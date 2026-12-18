@@ -76,7 +76,7 @@ const reviewItem = (report: SavedReport, finding: Finding, reason: string): stri
 };
 
 // Adds items until the text would pass `limit` characters, then says how many were left out.
-const addItems = (lines: string[], items: string[], limit: number): void => {
+export const addItems = (lines: string[], items: string[], limit: number): void => {
   let length = lines.join("\n").length;
   for (let index = 0; index < items.length; index++) {
     if (length + items[index].length > limit) {
@@ -88,7 +88,20 @@ const addItems = (lines: string[], items: string[], limit: number): void => {
   }
 };
 
-export const buildPrContent = ({ report, fixes, committedPaths, leftOutFiles }: PrContentInput): PrContent => {
+// Said once above the "Needs your review" list (in the PR body and in the webhook comment).
+export const REVIEW_INTRO =
+  "These lines also break in Express 5, but weren't changed automatically. " +
+  "Most use rules that are never fixed automatically, because the right fix depends on your code. " +
+  "When there's another reason, it's shown next to the line.";
+
+export interface FixListItems {
+  fixedItems: string[]; // one Markdown item per fix that is in the commit
+  reviewItems: string[]; // one Markdown item per line the owner must check
+}
+
+// Splits the fixes into "fixed in the commit" and "needs your review".
+// Shared by the "Open PR with fixes" body and the pull request comment.
+export const collectItems = ({ report, fixes, committedPaths, leftOutFiles }: PrContentInput): FixListItems => {
   // Every finding by its key, so we can show its line and old code.
   const findingByKey = new Map<string, Finding>();
   for (const file of report.files) {
@@ -119,6 +132,13 @@ export const buildPrContent = ({ report, fixes, committedPaths, leftOutFiles }: 
     }
   }
 
+  return { fixedItems, reviewItems };
+};
+
+export const buildPrContent = (input: PrContentInput): PrContent => {
+  const { report } = input;
+  const { fixedItems, reviewItems } = collectItems(input);
+
   const reportUrl = `${SITE_URL}/report/${report.id}`;
   const lines: string[] = [
     "UpgradeLens checked this repo for code that breaks when you upgrade from Express 4 to Express 5.",
@@ -137,12 +157,7 @@ export const buildPrContent = ({ report, fixes, committedPaths, leftOutFiles }: 
   if (reviewItems.length === 0) {
     lines.push("Nothing else was found. Still run your tests after upgrading.");
   } else {
-    lines.push(
-      "These lines also break in Express 5, but weren't changed automatically. " +
-        "Most use rules that are never fixed automatically, because the right fix depends on your code. " +
-        "When there's another reason, it's shown next to the line.",
-      "",
-    );
+    lines.push(REVIEW_INTRO, "");
     addItems(lines, reviewItems, MAX_BODY_LENGTH);
   }
 

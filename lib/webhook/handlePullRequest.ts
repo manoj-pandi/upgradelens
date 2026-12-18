@@ -1,6 +1,5 @@
 import { RequestError, type Octokit } from "octokit";
-import { computeFixes } from "../fixes/computeFixes";
-import type { FixesSummary } from "../fixes/types";
+import { computeFixes, type ComputedFixes } from "../fixes/computeFixes";
 import { isRateLimitError } from "../github";
 import { getInstallationOctokit } from "../githubApp";
 import { findReport, saveReport, type SavedReport } from "../reports";
@@ -9,11 +8,21 @@ import { scanRepo } from "../scanRepo";
 import { buildErrorComment, buildPrivateRepoComment, buildUpgradeComment, upsertComment } from "./comment";
 import { isExpressUpgrade, readExpressRange } from "./detectUpgrade";
 import { getBotLogin, isFromFork, type PullRequestEvent } from "./payload";
+import { pushFixes } from "./pushFixes";
+import { hasNewerRun } from "./records";
 
 // Runs AFTER the webhook already answered GitHub (Next.js after()), so it may take
-// longer than GitHub's 10-second limit. B1: it only ever writes one comment.
+// longer than GitHub's 10-second limit. It keeps ONE comment up to date and, for
+// pull requests from the same repo, pushes the safe fixes as one commit.
 
-export type PrOutcome = "private" | "not-an-upgrade" | "fork-moved" | "commented" | "scan-error";
+export type PrOutcome =
+  | "private"
+  | "not-an-upgrade"
+  | "fork-moved"
+  | "commented"
+  | "pushed"
+  | "branch-moved"
+  | "scan-error";
 
 // The root package.json at a commit, as text. null when it doesn't exist.
 const readPackageJson = async (octokit: Octokit, owner: string, repo: string, ref: string): Promise<string | null> => {
@@ -48,10 +57,10 @@ const getOrCreateReport = async (owner: string, repo: string, branch: string, sh
   return saved;
 };
 
-// The fixes count is extra information: if it can't be worked out, the comment goes without it.
-const getFixesSummary = async (report: SavedReport): Promise<FixesSummary | null> => {
+// If the fixes can't be worked out, the comment goes without them and nothing is pushed.
+const getComputedFixes = async (report: SavedReport): Promise<ComputedFixes | null> => {
   try {
-    return (await computeFixes(report)).response.summary;
+    return await computeFixes(report);
   } catch (error) {
     if (isRateLimitError(error)) throw error;
     console.error("Webhook: couldn't work out fixes:", error instanceof Error ? error.message : error);
@@ -89,15 +98,28 @@ export const handlePullRequest = async (event: PullRequestEvent): Promise<PrOutc
 
   try {
     const report = await getOrCreateReport(owner, repo, event.pull_request.head.ref, headSha);
-    const fixes = await getFixesSummary(report);
+    const computed = await getComputedFixes(report);
+
+    // Forks: comment only, we never push to someone else's repo.
+    const push = computed && !fromFork ? await pushFixes(octokit, event, report, computed) : null;
+
+    // The branch moved on. If a newer commit already has its own run, that run owns
+    // the comment, so we leave it alone instead of writing older news over it.
+    if (push?.status === "moved" && (await hasNewerRun({ owner, repo, prNumber, headSha }))) {
+      return "branch-moved";
+    }
+
     const body = buildUpgradeComment({
       report: report,
-      fixes: fixes,
+      fixes: computed ? computed.response : null,
+      push: push,
       baseRange: baseRange as string,
       headRange: headRange as string,
       fromFork: fromFork,
     });
     await upsertComment(octokit, target, body);
+    if (push?.status === "pushed") return "pushed";
+    if (push?.status === "moved") return "branch-moved";
     return "commented";
   } catch (error) {
     // Scan problems we can explain (no JS files, too many files…) go into the comment.

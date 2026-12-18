@@ -34,7 +34,7 @@ export const claimDelivery = async (deliveryId: string): Promise<boolean> => {
 // true when we pushed this commit ourselves (auto-fix). Its webhook must be ignored.
 export const isOurCommit = async (sha: string): Promise<boolean> => {
   await getReady();
-  const found = await WebhookRun.exists({ createdSha: sha });
+  const found = await WebhookRun.exists({ createdSha: sha.toLowerCase() });
   return found !== null;
 };
 
@@ -54,14 +54,43 @@ export interface RunKey {
   headSha: string;
 }
 
+// Owner and repo are stored in lowercase, so "Manoj-Pandi" and "manoj-pandi" are the same repo.
+const runFilter = (key: Omit<RunKey, "installationId">) => ({
+  owner: key.owner.toLowerCase(),
+  repo: key.repo.toLowerCase(),
+  prNumber: key.prNumber,
+  headSha: key.headSha,
+});
+
 // true = nobody handled this PR commit yet, and now it's ours to handle.
 export const claimRun = async (key: RunKey): Promise<boolean> => {
   await getReady();
   try {
-    await WebhookRun.create({ ...key, owner: key.owner.toLowerCase(), repo: key.repo.toLowerCase() });
+    await WebhookRun.create({ ...key, ...runFilter(key) });
     return true;
   } catch (error) {
     if (isDuplicateKey(error)) return false;
     throw error;
   }
+};
+
+// Saves the sha of the commit we just pushed, so the webhook it causes is ignored (isOurCommit).
+export const markOurCommit = async (key: Omit<RunKey, "installationId">, createdSha: string): Promise<void> => {
+  await getReady();
+  await WebhookRun.updateOne(runFilter(key), { $set: { createdSha: createdSha.toLowerCase() } });
+};
+
+// true when a NEWER commit of this pull request has its own run. That run owns the
+// comment, so an older run must not write over it.
+export const hasNewerRun = async (key: Omit<RunKey, "installationId">): Promise<boolean> => {
+  await getReady();
+  const latest = await WebhookRun.findOne({
+    owner: key.owner.toLowerCase(),
+    repo: key.repo.toLowerCase(),
+    prNumber: key.prNumber,
+  })
+    .sort({ createdAt: -1 })
+    .select({ headSha: 1 })
+    .lean();
+  return latest !== null && latest.headSha.toLowerCase() !== key.headSha.toLowerCase();
 };

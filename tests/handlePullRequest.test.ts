@@ -9,8 +9,12 @@ vi.mock("@/lib/githubApp", async (importOriginal) => ({
 vi.mock("@/lib/reports", () => ({ findReport: vi.fn(), saveReport: vi.fn() }));
 vi.mock("@/lib/scanRepo", () => ({ scanRepo: vi.fn() }));
 vi.mock("@/lib/fixes/computeFixes", () => ({ computeFixes: vi.fn() }));
+vi.mock("@/lib/webhook/records", () => ({ markOurCommit: vi.fn(), hasNewerRun: vi.fn() }));
 
-import { computeFixes } from "@/lib/fixes/computeFixes";
+import { computeFixes, type ComputedFixes } from "@/lib/fixes/computeFixes";
+import { REVIEW_INTRO } from "@/lib/fixes/prContent";
+import { REVIEW_REASONS } from "@/lib/fixes/safeRules";
+import { getFindingKey } from "@/lib/fixes/types";
 import { getInstallationOctokit } from "@/lib/githubApp";
 import { findReport, saveReport, type SavedReport } from "@/lib/reports";
 import { ScanError } from "@/lib/scanError";
@@ -18,6 +22,9 @@ import { scanRepo } from "@/lib/scanRepo";
 import { COMMENT_MARKER } from "@/lib/webhook/comment";
 import { handlePullRequest } from "@/lib/webhook/handlePullRequest";
 import type { PullRequestEvent } from "@/lib/webhook/payload";
+import { PUSH_REASONS } from "@/lib/webhook/pushFixes";
+import { hasNewerRun, markOurCommit } from "@/lib/webhook/records";
+import type { Finding } from "@/lib/scanner";
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -30,7 +37,7 @@ const makeEvent = (overrides: Partial<PullRequestEvent> = {}): PullRequestEvent 
     head: { sha: HEAD, ref: "deps/express-5", repo: { full_name: "o/r" } },
     base: { sha: BASE, ref: "main", repo: { full_name: "o/r" } },
   },
-  repository: { name: "r", owner: { login: "o" }, private: false },
+  repository: { name: "r", owner: { login: "o" }, private: false, default_branch: "main" },
   installation: { id: 99 },
   sender: { login: "someone" },
   ...overrides,
@@ -59,7 +66,10 @@ const makeOctokit = (comments: { id: number; body: string; user: { login: string
     repos: {
       getContent: vi.fn(async ({ ref }: { ref: string }) => packageFile(ref === BASE ? "^4.18.2" : "^5.1.0")),
     },
-    git: { getRef: vi.fn().mockResolvedValue({ data: { object: { sha: HEAD } } }) },
+    git: {
+      getRef: vi.fn().mockResolvedValue({ data: { object: { sha: HEAD } } }),
+      getTree: vi.fn().mockResolvedValue({ data: { tree: [] } }),
+    },
     issues: {
       listComments: vi.fn(),
       createComment: vi.fn().mockResolvedValue({}),
@@ -67,6 +77,7 @@ const makeOctokit = (comments: { id: number; body: string; user: { login: string
     },
   },
   paginate: vi.fn().mockResolvedValue(comments),
+  graphql: vi.fn(),
 });
 
 let gh = makeOctokit();
@@ -96,7 +107,7 @@ describe("handlePullRequest", () => {
   });
 
   it("private repo: one short comment, nothing else", async () => {
-    const outcome = await handlePullRequest(makeEvent({ repository: { name: "r", owner: { login: "o" }, private: true } }));
+    const outcome = await handlePullRequest(makeEvent({ repository: { name: "r", owner: { login: "o" }, private: true, default_branch: "main" } }));
     expect(outcome).toBe("private");
     expect(postedBody()).toContain("doesn't check private repositories");
     expect(gh.rest.repos.getContent).not.toHaveBeenCalled();
@@ -204,5 +215,174 @@ describe("handlePullRequest", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(await handlePullRequest(makeEvent())).toBe("commented");
     expect(postedBody()).not.toContain("Safe auto-fixes available");
+  });
+});
+
+describe("pushing the safe fixes to the PR branch (B2)", () => {
+  const NEW = "c".repeat(40);
+  const finding = (file: string, line: number, ruleId: string, code: string): Finding => ({
+    ruleId, file, line, column: 0, code, fix: null, message: "m", confidence: "high",
+  });
+  const fixed = finding("app.js", 3, "R1", 'app.del("/x", h);');
+  const review = finding("app.js", 5, "R3", 'req.param("id")');
+  const inScript = finding("bin/cli.js", 2, "R1", 'app.del("/y", h);');
+
+  const REPORT_B2: SavedReport = {
+    ...REPORT,
+    files: [
+      { path: "app.js", findings: [fixed, review] },
+      { path: "bin/cli.js", findings: [inScript] },
+    ],
+  };
+
+  // app.js is a normal file; bin/cli.js is executable, so it is never changed.
+  const COMPUTED: ComputedFixes = {
+    response: {
+      files: [
+        {
+          path: "app.js", diff: "x", appliedCount: 1,
+          applied: [{ key: getFindingKey(fixed), diff: "", fixedCode: 'app.delete("/x", h);' }],
+          skipped: [{ key: getFindingKey(review), reason: REVIEW_REASONS.ruleNeverAutoFixed }],
+        },
+        {
+          path: "bin/cli.js", diff: "x", appliedCount: 1,
+          applied: [{ key: getFindingKey(inScript), diff: "", fixedCode: 'app.delete("/y", h);' }],
+          skipped: [],
+        },
+      ],
+      patch: "",
+      summary: { autoFixable: 2, needsReview: 1 },
+    },
+    changedFiles: [
+      { path: "app.js", oldContent: "old app", newContent: "new app" },
+      { path: "bin/cli.js", oldContent: "old cli", newContent: "new cli" },
+    ],
+  };
+
+  const branchMovedError = () =>
+    Object.assign(new Error("Request failed due to following response errors"), {
+      name: "GraphqlResponseError",
+      errors: [{ message: `Expected branch to point to "${HEAD}" but it did not. Pull and try again.` }],
+    });
+
+  beforeEach(() => {
+    vi.mocked(findReport).mockResolvedValue(REPORT_B2);
+    vi.mocked(computeFixes).mockResolvedValue(COMPUTED);
+    gh.rest.git.getTree.mockResolvedValue({
+      data: { tree: [{ path: "app.js", mode: "100644" }, { path: "bin/cli.js", mode: "100755" }] },
+    });
+    gh.graphql.mockResolvedValue({ createCommitOnBranch: { commit: { oid: NEW } } });
+  });
+
+  it("pushes ONE commit onto the PR branch, only if it still points at the scanned commit", async () => {
+    expect(await handlePullRequest(makeEvent())).toBe("pushed");
+
+    expect(gh.rest.git.getTree).toHaveBeenCalledWith({ owner: "o", repo: "r", tree_sha: HEAD, recursive: "true" });
+    expect(gh.graphql).toHaveBeenCalledTimes(1);
+    const { input } = gh.graphql.mock.calls[0][1];
+    expect(input.branch).toEqual({ repositoryNameWithOwner: "o/r", branchName: "deps/express-5" });
+    expect(input.expectedHeadOid).toBe(HEAD);
+    expect(input.message.headline).toBe("Fix 1 Express 5 breaking change (UpgradeLens)");
+    // Only the normal file. The executable one is left out.
+    expect(input.fileChanges.additions).toEqual([{ path: "app.js", contents: Buffer.from("new app").toString("base64") }]);
+  });
+
+  it("saves our commit's sha, so its own webhook is ignored", async () => {
+    await handlePullRequest(makeEvent());
+    expect(markOurCommit).toHaveBeenCalledWith({ owner: "o", repo: "r", prNumber: 12, headSha: HEAD }, NEW);
+  });
+
+  it("the comment says what was pushed and lists what needs review", async () => {
+    await handlePullRequest(makeEvent());
+    const body = postedBody();
+    expect(body).toContain(`✅ Pushed 1 commit with 1 fix ([\`ccccccc\`](https://github.com/o/r/commit/${NEW}))`);
+    expect(body).toContain("#### ⚠️ Needs your review (2)");
+    expect(body).toContain(REVIEW_INTRO);
+    // The generic reason is only in the intro; specific reasons stay on their line.
+    expect(body).not.toContain(REVIEW_REASONS.ruleNeverAutoFixed);
+    expect(body).toMatch(/app\.js:5`\]\([^)]+\) · \*\*R3\*\*/);
+    expect(body).toMatch(/bin\/cli\.js:2`.*This file is executable/);
+  });
+
+  it("forks: comment only, nothing is pushed", async () => {
+    const event = makeEvent({
+      pull_request: {
+        head: { sha: HEAD, ref: "patch-1", repo: { full_name: "someone/r" } },
+        base: { sha: BASE, ref: "main", repo: { full_name: "o/r" } },
+      },
+    });
+    expect(await handlePullRequest(event)).toBe("commented");
+    expect(gh.graphql).not.toHaveBeenCalled();
+    expect(postedBody()).not.toContain("Pushed");
+  });
+
+  it("private repos: nothing is pushed", async () => {
+    await handlePullRequest(makeEvent({ repository: { name: "r", owner: { login: "o" }, private: true, default_branch: "main" } }));
+    expect(gh.graphql).not.toHaveBeenCalled();
+  });
+
+  it("never pushes to the default branch", async () => {
+    const event = makeEvent({
+      pull_request: {
+        head: { sha: HEAD, ref: "main", repo: { full_name: "o/r" } },
+        base: { sha: BASE, ref: "release", repo: { full_name: "o/r" } },
+      },
+    });
+    expect(await handlePullRequest(event)).toBe("commented");
+    expect(gh.graphql).not.toHaveBeenCalled();
+    expect(postedBody()).toContain(`didn't push its 2 safe fixes. ${PUSH_REASONS.defaultBranch}`);
+  });
+
+  it("no safe fixes: nothing is pushed and the comment says nothing about pushing", async () => {
+    vi.mocked(computeFixes).mockResolvedValue({
+      ...COMPUTED,
+      response: { ...COMPUTED.response, summary: { autoFixable: 0, needsReview: 3 } },
+    });
+    expect(await handlePullRequest(makeEvent())).toBe("commented");
+    expect(gh.graphql).not.toHaveBeenCalled();
+    expect(postedBody()).not.toMatch(/Pushed|didn't push/);
+  });
+
+  it("only executables or symlinks to fix: nothing is pushed, and it says why", async () => {
+    gh.rest.git.getTree.mockResolvedValue({ data: { tree: [{ path: "app.js", mode: "120000" }] } });
+    await handlePullRequest(makeEvent());
+    expect(gh.graphql).not.toHaveBeenCalled();
+    expect(postedBody()).toContain(PUSH_REASONS.nothingToCommit);
+  });
+
+  it("branch moved: nothing is pushed and the comment says so", async () => {
+    gh.graphql.mockRejectedValue(branchMovedError());
+    expect(await handlePullRequest(makeEvent())).toBe("branch-moved");
+    expect(markOurCommit).not.toHaveBeenCalled();
+    expect(postedBody()).toContain("got a new commit while UpgradeLens was working, so it didn't push its 2 safe fixes");
+  });
+
+  it("branch moved and a newer commit has its own run: the comment is left to that run", async () => {
+    gh.graphql.mockRejectedValue(branchMovedError());
+    vi.mocked(hasNewerRun).mockResolvedValue(true);
+    expect(await handlePullRequest(makeEvent())).toBe("branch-moved");
+    expect(gh.rest.issues.createComment).not.toHaveBeenCalled();
+    expect(gh.rest.issues.updateComment).not.toHaveBeenCalled();
+  });
+
+  it("a branch protection rule blocks the push: the comment explains it", async () => {
+    gh.graphql.mockRejectedValue(new Error("Repository rule violations found. Changes must be made through a pull request."));
+    expect(await handlePullRequest(makeEvent())).toBe("commented");
+    expect(postedBody()).toContain(PUSH_REASONS.protected);
+  });
+
+  it("another GitHub error: logged without secrets, and the comment still goes out", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    gh.graphql.mockRejectedValue(new Error("Something went wrong"));
+    expect(await handlePullRequest(makeEvent())).toBe("commented");
+    expect(postedBody()).toContain(PUSH_REASONS.github);
+    expect(log).toHaveBeenCalledWith("Webhook: couldn't push fixes:", "Something went wrong");
+  });
+
+  it("if saving our sha fails, the push still counts and the comment goes out", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(markOurCommit).mockRejectedValue(new Error("db down"));
+    expect(await handlePullRequest(makeEvent())).toBe("pushed");
+    expect(postedBody()).toContain("✅ Pushed 1 commit");
   });
 });

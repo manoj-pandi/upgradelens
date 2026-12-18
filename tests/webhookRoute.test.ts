@@ -32,7 +32,7 @@ const makeEvent = (overrides: Record<string, unknown> = {}) => ({
     head: { sha: HEAD, ref: "deps/express-5", repo: { full_name: "o/r" } },
     base: { sha: "b".repeat(40), ref: "main", repo: { full_name: "o/r" } },
   },
-  repository: { name: "r", owner: { login: "o" }, private: false },
+  repository: { name: "r", owner: { login: "o" }, private: false, default_branch: "main" },
   installation: { id: 99 },
   sender: { login: "dependabot[bot]" },
   ...overrides,

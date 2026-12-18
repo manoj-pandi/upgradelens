@@ -26,6 +26,7 @@ export const pullRequestEventSchema = z.object({
     name: z.string(),
     owner: z.object({ login: z.string() }),
     private: z.boolean(),
+    default_branch: z.string(), // we never push to this branch
   }),
   installation: z.object({ id: z.number().int().positive() }),
   sender: z.object({ login: z.string() }),
