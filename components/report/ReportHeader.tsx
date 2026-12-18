@@ -18,8 +18,14 @@ const ReportHeader = ({ report }: { report: SavedReport }) => {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm font-semibold tracking-wide text-muted uppercase">Express 4 → 5 upgrade report</p>
-      <h1 className="text-3xl font-bold tracking-tight break-all sm:text-4xl">
-        <a href={repoLink(owner, repo)} className="hover:underline">{owner}/{repo}</a>
+      {/* Each part is an inline-block, so a line only breaks after the "/" (not at a "-").
+          A name too long for one whole line still wraps inside it, thanks to wrap-break-word. */}
+      <h1 className="text-[1.75rem]/9 font-bold tracking-tight wrap-break-word sm:text-4xl">
+        <a href={repoLink(owner, repo)} className="hover:underline">
+          <span className="inline-block max-w-full">{owner}/</span>
+          <wbr />
+          <span className="inline-block max-w-full">{repo}</span>
+        </a>
       </h1>
 
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">

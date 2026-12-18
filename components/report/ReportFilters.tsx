@@ -46,14 +46,18 @@ const ReportFilters = ({
   onQueryChange,
 }: ReportFiltersProps) => {
   return (
-    <div className="flex flex-wrap items-end gap-4 rounded-[14px] border border-line bg-surface p-4">
-      <fieldset className="flex flex-col gap-1.5">
+    // Below lg: "Show" on its own row, then Rule and File side by side (stacked on phones).
+    // From lg: everything on one row, as before.
+    <div className="grid grid-cols-1 gap-4 rounded-[14px] border border-line bg-surface p-4 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+      {/* min-w-0: a fieldset is never narrower than its content unless told so. */}
+      <fieldset className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
         <legend className="mb-1.5 text-sm font-semibold">Show</legend>
-        <div className="flex flex-wrap rounded-[10px] border border-line p-0.5">
+        {/* Phones: one row, a bit tighter, and it scrolls sideways if it still doesn't fit. */}
+        <div className="thin-scrollbar flex overflow-x-auto rounded-[10px] border border-line p-0.5 sm:flex-wrap sm:overflow-visible">
           {KIND_OPTIONS.map((option) => (
             <label
               key={option.value}
-              className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted hover:text-foreground has-checked:bg-subtle has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-focus"
+              className="flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap sm:gap-1.5 sm:px-3 sm:text-sm text-muted hover:text-foreground has-checked:bg-subtle has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-focus"
             >
               <input
                 type="radio"

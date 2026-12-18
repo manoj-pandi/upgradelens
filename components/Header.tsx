@@ -27,27 +27,30 @@ const Header = ({ githubUrl }: HeaderProps) => {
       <HashCleaner />
       <Container className="flex items-center justify-between gap-4 py-3.5">
 
-        <Link href="/" className="flex min-h-11 items-center gap-2.5 text-foreground">
+        <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap text-foreground">
           <LogoIcon />
           <span className="text-lg font-bold tracking-tight">UpgradeLens</span>
         </Link>
 
-        <nav aria-label="Main" className="flex items-center gap-1">
+        {/* One row at every width: links never wrap. Between md and lg they get less padding
+            and the GitHub button shows only its icon, so everything fits. */}
+        <nav aria-label="Main" className="flex shrink-0 items-center gap-1">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="hidden min-h-11 items-center px-3 font-medium text-muted hover:text-foreground md:flex"
+              className="hidden min-h-11 items-center px-2 font-medium whitespace-nowrap text-muted hover:text-foreground md:flex lg:px-3"
             >
               {link.label}
             </Link>
           ))}
           <a
             href={githubUrl}
-            className="hidden min-h-11 items-center gap-2 rounded-lg border border-line px-3.5 font-medium text-foreground hover:bg-subtle sm:flex"
+            className="hidden min-h-11 items-center gap-2 rounded-lg border border-line px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-subtle sm:flex"
           >
             <GitHubIcon />
-            GitHub
+            {/* Hidden visually between md and lg, but still read out by screen readers. */}
+            <span className="md:sr-only lg:not-sr-only">GitHub</span>
           </a>
 
           <div className="ml-1">

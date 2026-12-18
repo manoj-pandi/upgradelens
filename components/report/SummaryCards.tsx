@@ -29,14 +29,14 @@ const KindBreakdown = ({ removed, behavior }: { removed: number; behavior: numbe
         </div>
       </div>
 
-      <ul className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" aria-hidden="true">
-        <li className="flex items-center gap-2">
+      {/* Each item is one unit (dot, label, count, %) and never splits. A gap separates them, so nothing dangles when they wrap. */}
+      <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm" aria-hidden="true">
+        <li className="flex items-center gap-2 whitespace-nowrap">
           <span className="size-2.5 rounded-full bg-removed-fill" />
           App crashes <span className="font-semibold">{removed}</span>
           <span className="text-xs text-muted">{removedPercent}%</span>
         </li>
-        <li className="text-muted">·</li>
-        <li className="flex items-center gap-2">
+        <li className="flex items-center gap-2 whitespace-nowrap">
           <span className="size-2.5 rounded-full bg-behavior-fill" />
           Silent bugs <span className="font-semibold">{behavior}</span>
           <span className="text-xs text-muted">{behaviorPercent}%</span>
@@ -56,11 +56,12 @@ const SummaryCards = ({ summary }: { summary: ScanSummary }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+      {/* 2 × 2 on phones and tablets, 4 in a row from lg. */}
+      <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {cards.map((card, index) => (
           <div
             key={card.label}
-            className="flex flex-col gap-1 rounded-[14px] border border-line bg-surface p-5 motion-safe:animate-appear"
+            className="flex min-w-0 flex-col gap-1 rounded-[14px] border border-line bg-surface p-4 motion-safe:animate-appear sm:p-5"
             style={{ animationDelay: `${index * 80}ms` }}
           >
             <span aria-hidden="true" className={`mb-2 h-1 w-8 rounded-full ${card.accentClass}`} />
