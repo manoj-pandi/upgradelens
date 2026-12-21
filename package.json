@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:db": "node --env-file=.env node_modules/vitest/vitest.mjs run tests/db.integration.test.ts"
+    "test:db": "node --env-file=.env node_modules/vitest/vitest.mjs run tests/db.integration.test.ts",
+    "watch:check": "tsx scripts/watch/check.ts"
   },
   "dependencies": {
     "@babel/parser": "^8.0.8",
@@ -38,6 +39,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.0.5"
   }

@@ -43,3 +43,6 @@ next-env.d.ts
 
 # design reference files (not production code)
 /UpgradeLens-design/
+
+# version watcher (scripts/watch): its output, never committed
+/.watch/
