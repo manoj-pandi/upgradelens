@@ -1,0 +1,113 @@
+name: Watch package versions
+
+# Once a day: checks npm for a new MAJOR version of each package in watched.json.
+# For a new one, it asks Gemini to DRAFT rules from public release notes and type
+# definitions, then opens a pull request for a person to review.
+# Drafts are data only: the scanner never reads rules/drafts/.
+
+on:
+  schedule:
+    # 06:17 UTC every day. Not on the hour: GitHub often delays scheduled runs then.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Draft this version now, e.g. 5.0.0 (must be published on npm). Leave empty for the normal daily check."
+        required: false
+        type: string
+      package:
+        description: "Package for that version (only needed when several are watched)"
+        required: false
+        type: string
+
+permissions:
+  contents: write # push the upgradelens-rules/* branch
+  pull-requests: write # open the approval pull request
+
+# Never two runs at once, so they can't both draft the same version.
+concurrency:
+  group: watch-versions
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          # No dependency cache: setup-node recommends this for workflows that can write to the repo.
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check npm for new major versions
+        if: ${{ !inputs.version }}
+        run: npx tsx scripts/watch/check.ts
+
+      - name: Draft rules and open approval pull requests
+        env:
+          # Inputs are passed as environment variables, never pasted into the script.
+          VERSION: ${{ inputs.version }}
+          PACKAGE: ${{ inputs.package }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GH_TOKEN: ${{ github.token }} # for the gh CLI
+          GITHUB_TOKEN: ${{ github.token }} # higher GitHub API limit when reading release notes
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          mkdir -p .watch
+
+          args=()
+          if [ -n "$VERSION" ]; then args+=(--version "$VERSION"); fi
+          if [ -n "$PACKAGE" ]; then args+=(--package "$PACKAGE"); fi
+          # One line per version to draft: "<package> <version> <branch>". --version is checked there.
+          npx tsx scripts/watch/ci.ts targets "${args[@]}" > .watch/targets.txt
+
+          if [ ! -s .watch/targets.txt ]; then
+            echo "No new major versions. Nothing to draft."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          start_sha="$(git rev-parse HEAD)"
+
+          # The list is read from file descriptor 3, so npx and gh can't swallow it from stdin.
+          while read -r package version branch <&3; do
+            echo "::group::$package $version"
+
+            # One PR per version. Open, closed or merged: it is never drafted twice.
+            existing="$(gh pr list --head "$branch" --state all --json url --jq '.[0].url // ""')"
+            if [ -n "$existing" ]; then
+              echo "A pull request for $branch already exists: $existing. Skipped."
+              echo "::endgroup::"
+              continue
+            fi
+            # A branch without a PR (for example from a failed run) is never overwritten.
+            if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+              echo "::error::Branch $branch exists without a pull request. Delete it on GitHub, then run this workflow again."
+              exit 1
+            fi
+
+            git switch --create "$branch" "$start_sha"
+            npx tsx scripts/watch/draft.ts --version "$version" --package "$package"
+            npx tsx scripts/watch/ci.ts mark-seen --version "$version" --package "$package"
+            git add rules/drafts watched.json
+            git commit -m "chore(rules): AI-drafted rules for $package $version"
+            git push origin "$branch"
+
+            npx tsx scripts/watch/ci.ts pr-body --version "$version" --package "$package" > .watch/pr-body.md
+            title="$(npx tsx scripts/watch/ci.ts pr-title --version "$version" --package "$package")"
+            gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body-file .watch/pr-body.md
+
+            git switch --detach "$start_sha"
+            echo "::endgroup::"
+          done 3< .watch/targets.txt

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import semver from "semver";
 import { z } from "zod";
@@ -26,4 +26,22 @@ export type WatchedPackage = z.infer<typeof watchedPackageSchema>;
 export const readWatched = async (filePath: string = WATCHED_PATH): Promise<WatchedPackage[]> => {
   const text = await readFile(filePath, "utf8");
   return watchedListSchema.parse(JSON.parse(text));
+};
+
+// The new lastSeen after drafting `version`. It only ever goes UP: drafting 5.0.0 for a
+// test must not move lastSeen back from 5.3.0.
+export const raiseLastSeen = (list: WatchedPackage[], packageName: string, version: string): WatchedPackage[] => {
+  return list.map((item) => {
+    if (item.package !== packageName || semver.lte(version, item.lastSeen)) return item;
+    return { ...item, lastSeen: version };
+  });
+};
+
+export const writeWatched = async (list: WatchedPackage[], filePath: string = WATCHED_PATH): Promise<void> => {
+  await writeFile(filePath, `${JSON.stringify(watchedListSchema.parse(list), null, 2)}\n`);
+};
+
+// "@scope/name" → "scope-name", safe for file and branch names.
+export const packageSlug = (packageName: string): string => {
+  return packageName.replace(/^@/, "").replace(/\//g, "-");
 };

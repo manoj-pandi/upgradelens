@@ -124,13 +124,35 @@ describe("size cap", () => {
 });
 
 describe("compare drafts with real rules", () => {
-  it("finds the API name", () => {
-    expect(apiName("app.del()")).toBe("del");
-    expect(apiName("req.acceptsCharset() & co.")).toBe("acceptscharset");
-    expect(apiName("res.sendFile(path)")).toBe("sendfile");
-    expect(apiName("req.query.page = 1")).toBe("query");
-    expect(apiName("express.urlencoded()")).toBe("urlencoded");
+  it("finds the object + method name", () => {
+    expect(apiName("app.del()")).toBe("app.del");
+    expect(apiName("req.acceptsCharset() & co.")).toBe("req.acceptscharset");
+    expect(apiName("res.sendFile(path)")).toBe("res.sendfile");
+    expect(apiName("req.query.page = 1")).toBe("req.query");
+    expect(apiName("express.urlencoded()")).toBe("express.urlencoded");
     expect(apiName("'/files/*'  '/:id?'")).toBeNull();
+    expect(apiName("del()")).toBeNull(); // no object: nothing to match on
+  });
+
+  it("the object matters: express.query isn't req.query, app.param isn't req.param", () => {
+    const real = [
+      { id: "R3", api: "req.param(name)" },
+      { id: "C2", api: "req.query.page = 1" },
+    ];
+    const drafts = [
+      { id: "D6", api: "express.query" },
+      { id: "D18", api: "app.param(fn)" },
+      { id: "D21", api: "app.param(':name', fn)" },
+      { id: "D19", api: "req.param(name)" },
+      { id: "D8", api: "req.query" },
+    ];
+    const result = compareRules(drafts, real);
+    expect(result.matches).toEqual([
+      { draftId: "D19", realIds: ["R3"] },
+      { draftId: "D8", realIds: ["C2"] },
+    ]);
+    expect(result.extra.map((item) => item.id)).toEqual(["D6", "D18", "D21"]);
+    expect(result.missed).toEqual([]);
   });
 
   it("counts matched, missed and extra (a draft may match two real rules)", () => {

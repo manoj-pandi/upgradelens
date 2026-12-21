@@ -18,7 +18,7 @@ Once the app is installed, it also checks pull requests on its own: a PR that up
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-320_passing-brightgreen?logo=vitest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-367_passing-brightgreen?logo=vitest&logoColor=white)
 
 </div>
 
@@ -74,7 +74,7 @@ To find these by hand, you'd read the migration guide and then search the whole 
 - **A full-stack production flow.** Covers input validation, an external API, a database, caching and error handling from start to finish, not just the UI.
 - **Working within API limits.** Fetches with a concurrency limit, fails fast on GitHub's rate limit, and protects the shared token with a per-visitor scan limit.
 - **Data correctness.** Uses commit-pinned reports, a unique index, and handles two scans of the same commit at the same moment (the duplicate-key race).
-- **Testing.** 320 tests with fakes for GitHub and the database, plus fixture files that pin exact scanner output.
+- **Testing.** 367 tests with fakes for GitHub and the database, plus fixture files that pin exact scanner output.
 - **Security habits.** Secrets stay on the server, every input is validated, the scanned code never runs, and IPs are stored only as hashes.
 - **Polished UX.** Theme support with no flash on load, accessible forms and filters, loading/error/not-found states, and a responsive layout.
 
@@ -137,6 +137,22 @@ autofix: false
 UpgradeLens then only comments, and the comment explains how to turn fixes back on (`autofix: true`, or delete the line). The file is read at the PR's newest commit. Without the file, auto-fixes are on. If the file isn't valid (for example a typo like `autofx`), the default is used and the comment says so. If GitHub can't read the file, nothing is pushed that time, to be safe.
 
 **Dependabot pull requests.** GitHub's docs say that by default [Dependabot stops rebasing a pull request once extra commits have been pushed to it](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/managing-pull-requests-for-dependency-updates). So after UpgradeLens pushes its fixes to a Dependabot PR, Dependabot no longer rebases that PR by itself. You can update the branch yourself instead. Commenting `@dependabot recreate` [recreates the PR, "overwriting any edits that have been made to the pull request"](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands). That new commit is then checked again like any other. If you'd rather leave Dependabot's PRs alone, use `autofix: false`.
+
+---
+
+## 🆕 How new versions are handled
+
+The scanner's rules are written and tested by hand. To notice when they need updating, a daily job watches npm and drafts new rules for a person to check.
+
+1. **Watch.** Once a day, a GitHub Actions workflow ([`watch-versions.yml`](.github/workflows/watch-versions.yml)) asks npm whether a package in [`watched.json`](watched.json) has a new **major** version. Minor, patch and prerelease versions are ignored. Today it only watches Express.
+2. **Collect public information.** For a new major, it reads the GitHub release notes since the previous major, and compares the names declared in the published type definitions (`.d.ts` files). Nothing from anyone's repo is ever used.
+3. **Draft.** It sends that text to Google Gemini (free tier) and asks for draft rules as JSON. The answer is checked against a strict schema, and any rule that cites a source we didn't send is dropped. A draft is **data only**: it is never run, and the scanner never reads it.
+4. **Ask a person.** It opens a pull request with the draft (`rules/drafts/<package>-<version>.json` plus a readable `.md` summary), the sources it used, and a review checklist.
+5. **A human decides.** Merging the PR only records the draft. Each rule worth keeping is then written by hand, with scanner code and tests, like every other rule.
+
+So this **drafts** rules automatically. It doesn't add them: a person still checks every rule against its sources.
+
+How good are the drafts? For Express 4 → 5, the draft matched 12 of our 13 hand-written rules by name. The 13th is route path syntax, which can only be compared by hand. Run `npm run watch:compare -- rules/drafts/<file>.json` to compare a draft yourself.
 
 ---
 
@@ -215,6 +231,10 @@ lib/
   models/                  Mongoose models: Report, ScanAttempt, WebhookDelivery, WebhookRun
 tests/                     Vitest tests + fixtures
 examples/express4-shop/    A small Express 4 app used by the "Try an example" button
+scripts/watch/             Version watcher: npm check, sources, Gemini draft, compare (run with tsx)
+rules/drafts/              AI-drafted rules waiting for review (data only, never used by the scanner)
+watched.json               Packages the version watcher follows
+.github/workflows/         The daily version watcher
 ```
 
 ---
@@ -239,6 +259,7 @@ examples/express4-shop/    A small Express 4 app used by the "Try an example" bu
   - Events from its own bot and commits it pushed itself are ignored, so it can't loop.
   - At most **20 runs per installation per hour**.
   - Logs only contain short messages: never tokens or file contents.
+- **AI only sees public data.** The version watcher sends Gemini only npm, GitHub release notes and published type definitions, never anyone's code. Its answer is parsed as JSON and checked with zod, never run, and drafts are never used by the scanner. `GEMINI_API_KEY` is a GitHub Actions secret and never logged.
 - **Fails fast and clearly.** When GitHub's rate limit is hit, the user gets a clear message right away instead of waiting. Error details are logged on the server and never shown to users.
 - **Partial failures don't break a scan.** A file that can't be downloaded or parsed is listed as "skipped" instead of failing the whole scan.
 
@@ -249,7 +270,7 @@ examples/express4-shop/    A small Express 4 app used by the "Try an example" bu
 ## 🧪 Testing
 
 ```bash
-npm test          # 320 unit tests: rules, fix engine, PR flow, webhook, GitHub, API routes, rate limits, validation
+npm test          # 367 unit tests: rules, fix engine, PR flow, webhook, version watcher, GitHub, API routes, rate limits, validation
 npm run test:db   # integration tests against a real MongoDB (reads .env)
 ```
 
@@ -308,6 +329,14 @@ Without these, everything else works and the PR button is simply hidden.
 
 In production, the webhook URL is `https://<your-domain>/api/github/webhook`.
 
+**Optional: the version watcher.** It needs a free [Gemini API key](https://aistudio.google.com/apikey) in `.env` or `.env.local` as `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, default `gemini-helium`). In PowerShell, quote the `--`:
+
+```bash
+npm run watch:check -- --dry-run                      # any new major versions?
+npm run watch:draft -- --version 5.0.0 --dry-run      # draft rules for a published version, write nothing
+npm run watch:compare -- rules/drafts/express-5.0.0.json
+```
+
 Other commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 
 ---
@@ -336,7 +365,7 @@ Like any tool that reads code without running it, UpgradeLens can't follow value
 - [x] **Automatic PR checks:** comment on PRs that upgrade Express and push the safe fixes (with an opt-out)
 - [ ] **GitHub sign-in:** check that the visitor has write access before opening a PR
 - [ ] **More upgrades:** other popular packages beyond Express
-- [ ] **AI-assisted rules:** draft new rules from a package's migration guide, then review them by hand
+- [x] **AI-drafted rules:** a daily job drafts rules for new major versions from public release notes and opens a PR. A person still reviews and writes each real rule
 
 ---
 

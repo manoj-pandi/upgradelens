@@ -6,16 +6,17 @@ export interface NamedRule {
   api: string; // a draft's oldApi, or a real rule's code
 }
 
-// The method or property name a rule is about:
-//   "app.del()" → "del", "req.acceptsCharset() & co." → "acceptscharset",
-//   "res.send(body, status)" → "send", "express.urlencoded()" → "urlencoded".
+// The object + method (or property) a rule is about:
+//   "app.del()" → "app.del", "req.acceptsCharset() & co." → "req.acceptscharset",
+//   "res.send(body, status)" → "res.send", "req.query.page = 1" → "req.query".
+// The object matters: express.query is not req.query, and app.param is not req.param.
 // Lowercase, so "res.sendfile" and "res.sendFile" count as the same name.
-// null when there is no name, e.g. a route path pattern like '/files/*'.
+// null when there is no "object.name", e.g. a route path pattern like '/files/*'.
 export const apiName = (text: string): string | null => {
   const chain = text.match(/[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+/);
-  if (chain) return chain[0].split(".")[1].toLowerCase();
-  const call = text.match(/([A-Za-z_$][\w$]*)\s*\(/);
-  return call ? call[1].toLowerCase() : null;
+  if (!chain) return null;
+  const [object, name] = chain[0].split(".");
+  return `${object}.${name}`.toLowerCase();
 };
 
 export interface Comparison {
