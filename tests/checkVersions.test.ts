@@ -68,7 +68,7 @@ describe("checkPackage", () => {
       throw new TypeError("fetch failed");
     });
     const result = await checkPackage(EXPRESS, { fetchFn });
-    expect(result).toEqual({ package: "express", status: "error", message: "Couldn't read express from npm: fetch failed" });
+    expect(result).toEqual({ package: "express", status: "error", message: "Couldn't read express from npm: Couldn't reach https://registry.npmjs.org/express: fetch failed" });
   });
 
   it("the registry answers with an error status", async () => {

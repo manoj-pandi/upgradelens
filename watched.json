@@ -2,6 +2,9 @@
   {
     "package": "express",
     "typesPackage": "@types/express",
+    "relatedTypesPackages": [
+      "@types/express-serve-static-core"
+    ],
     "githubRepo": "expressjs/express",
     "lastSeen": "5.3.0"
   }

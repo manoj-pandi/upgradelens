@@ -7,7 +7,8 @@ import type { WatchedPackage } from "./watched";
 // No AI here, and nothing from user repos: only public npm data.
 
 const REGISTRY_URL = "https://registry.npmjs.org";
-const TIMEOUT_MS = 15_000;
+// GitHub's releases page (100 releases with full notes) can be slow to download.
+const TIMEOUT_MS = 30_000;
 
 // We only need the version names. Everything else in the answer is ignored.
 const registrySchema = z.object({
@@ -22,14 +23,23 @@ export type CheckResult =
   | { package: string; status: "no-new-major"; lastSeen: string; newestStable: string | null }
   | { package: string; status: "error"; message: string };
 
+// fetch with a time limit. A failure names the URL, so a log line says WHICH download failed.
+export const fetchWithTimeout = async (url: string, fetchFn: FetchLike, headers: Record<string, string> = {}): Promise<Response> => {
+  try {
+    return await fetchFn(url, { headers: headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new Error(`${url} took longer than ${TIMEOUT_MS / 1000} seconds.`);
+    }
+    throw new Error(`Couldn't reach ${url}: ${error instanceof Error ? error.message : error}`);
+  }
+};
+
 export const fetchVersions = async (packageName: string, fetchFn: FetchLike = fetch): Promise<string[]> => {
   // Scoped names like "@types/express" need their slash encoded.
   const url = `${REGISTRY_URL}/${packageName.replace("/", "%2F")}`;
-  const response = await fetchFn(url, {
-    // The short "abbreviated" document: much smaller than the full one.
-    headers: { Accept: "application/vnd.npm.install-v1+json" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  // The short "abbreviated" document: much smaller than the full one.
+  const response = await fetchWithTimeout(url, fetchFn, { Accept: "application/vnd.npm.install-v1+json" });
   if (!response.ok) {
     throw new Error(`The npm registry answered ${response.status} for ${packageName}.`);
   }
